@@ -6,7 +6,14 @@ const require = createRequire(import.meta.url);
 require("./register-typescript.cjs");
 
 const { buildAttentionQueue } = require("../lib/attention.ts");
-const { computeForecast, computeMetrics, computeReminders, forecastPeriodWindow, isOpen } = require("../lib/metrics.ts");
+const {
+  computeForecast,
+  computeMetrics,
+  computeMonthlyRevenue,
+  computeReminders,
+  forecastPeriodWindow,
+  isOpen,
+} = require("../lib/metrics.ts");
 const { formatWhatsAppUrl } = require("../lib/utils.ts");
 const {
   autoMapColumns,
@@ -67,6 +74,14 @@ test("forecast windows include exact UTC date boundaries", () => {
     start: "2026-02-01",
     end: "2026-02-28",
   });
+});
+
+test("monthly revenue data includes twelve months for the growth range", () => {
+  const months = computeMonthlyRevenue([], "2026-12-15");
+
+  assert.equal(months.length, 12);
+  assert.equal(months[0].month, "2026-01");
+  assert.equal(months[11].month, "2026-12");
 });
 
 test("forecast weights only open deals expected to close inside the target period", () => {

@@ -5,10 +5,9 @@ import { CircleCheck, ShieldAlert, Target } from "lucide-react";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn, formatCurrency, formatCurrencyCompact, formatPercent } from "@/lib/utils";
+import { cn, daysBetween, formatCurrency, formatCurrencyCompact, formatPercent } from "@/lib/utils";
 
 interface ForecastRowProps {
   label: string;
@@ -43,7 +42,7 @@ function ForecastRow({ label, value, currency, hint, tone = "default" }: Forecas
 }
 
 export function ForecastCard({ className }: { className?: string }) {
-  const { forecast, isLoading, metadata, currency } = usePipeline();
+  const { forecast, isLoading, metadata, currency, today } = usePipeline();
 
   if (isLoading) {
     return (
@@ -58,9 +57,11 @@ export function ForecastCard({ className }: { className?: string }) {
     );
   }
 
-  const attainment = Math.min(forecast.attainmentPercent, 100);
+  const ringAttainment = Math.max(0, Math.min(forecast.attainmentPercent, 100));
   const isOnTrack = forecast.status === "on-track";
   const periodLabel = `${forecast.windowStart} → ${forecast.windowEnd}`;
+  const daysRemaining = Math.max(daysBetween(forecast.windowEnd, today) + 1, 1);
+  const dailyRunRate = Math.max(forecast.gapToTarget, 0) / daysRemaining;
 
   return (
     <Card className={cn("flex flex-col", className)}>        <div className="flex items-start justify-between gap-3 border-b border-border p-5">
@@ -80,41 +81,55 @@ export function ForecastCard({ className }: { className?: string }) {
         </Badge>
       </div>
 
-      <div className="space-y-5 p-5">
-        <div className="space-y-2">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-                Closed revenue
-              </p>
-              <p className="text-[24px] font-bold leading-none tracking-tight tabular on-success">
-                {formatCurrency(forecast.closedRevenue, currency)}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-                Target
-              </p>
-              <p className="text-sm font-semibold tabular">
-                {formatCurrency(forecast.target, currency)}
-              </p>
+      <div className="space-y-4 p-5">
+        <div className="flex items-center gap-4">
+          <div
+            className="flex h-[92px] w-[92px] shrink-0 items-center justify-center rounded-full p-[7px]"
+            style={{
+              background: `conic-gradient(hsl(var(--primary)) ${ringAttainment}%, hsl(var(--muted)) 0)`,
+            }}
+            role="img"
+            aria-label={`${formatPercent(forecast.attainmentPercent, 0)} of target attained`}
+          >
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-card">
+              <span className="text-[19px] font-bold leading-none tabular">
+                {formatPercent(forecast.attainmentPercent, 0)}
+              </span>
+              <span className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                attained
+              </span>
             </div>
           </div>
-
-          <Progress
-            value={attainment}
-            className="h-2.5"
-            indicatorClassName={isOnTrack ? "progress-tint-success" : "progress-tint-primary"}
-            aria-label="Target attainment"
-          />
-          <div className="flex items-center justify-between text-2xs text-muted-foreground">
-            <span>{formatPercent(forecast.attainmentPercent, 0)} of {forecast.period} target achieved</span>
-            <span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Closed revenue
+            </p>
+            <p className="mt-1 text-[21px] font-bold leading-tight tracking-tight tabular">
+              {formatCurrencyCompact(forecast.closedRevenue, currency)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              of {formatCurrencyCompact(forecast.target, currency)} target
+            </p>
+            <p className="mt-2 text-2xs font-medium text-muted-foreground">
               {forecast.gapToTarget > 0
-                ? `${formatCurrency(forecast.gapToTarget, currency)} to go`
+                ? `${formatCurrencyCompact(forecast.gapToTarget, currency)} remaining`
                 : "Target exceeded"}
-            </span>
+            </p>
           </div>
+        </div>
+
+        <div className="rounded-2xl border border-primary/10 bg-primary/[0.045] px-3.5 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Daily run-rate pace
+          </p>
+          <p className="mt-1 text-[15px] font-bold tabular text-primary">
+            {forecast.gapToTarget > 0
+              ? `Needs ${formatCurrency(dailyRunRate, currency)} / day`
+              : "Target pace achieved"}
+          </p>
+          <p className="mt-1 text-2xs text-muted-foreground">
+            {daysRemaining} {daysRemaining === 1 ? "day" : "days"} left in this target period
+          </p>
         </div>
 
         <div className="divide-y divide-border rounded-lg border border-border bg-muted/30 px-3.5 py-1">

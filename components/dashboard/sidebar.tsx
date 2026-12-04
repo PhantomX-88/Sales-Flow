@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
   Activity,
   Building2,
+  CalendarClock,
+  CalendarDays,
   TrendingDown,
   ChevronUp,
   Download,
@@ -12,10 +14,13 @@ import {
   LayoutDashboard,
   ListChecks,
   KanbanSquare,
+  Plus,
   RotateCcw,
   ShieldCheck,
   Settings,
-  Trash2,
+  Search,
+  Star,
+  Phone,
   TrendingUp,
   UserRound,
   Users,
@@ -24,6 +29,7 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -34,6 +40,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { favoriteChangeEventName, readFavoriteIds } from "@/lib/favorites";
 import type { DashboardView } from "@/lib/types";
 import { cn, formatCurrencyCompact, formatPercent } from "@/lib/utils";
 
@@ -44,7 +56,7 @@ interface NavItem {
   badge?: number;
 }
 
-export const SIDEBAR_WIDTH = 260;
+export const SIDEBAR_WIDTH = 88;
 
 function useNavSections(): { label: string; items: NavItem[] }[] {
   const { tasks, pendingDeletionCount } = usePipeline();
@@ -57,16 +69,16 @@ function useNavSections(): { label: string; items: NavItem[] }[] {
       items: [
         { key: "overview", label: "Overview", icon: LayoutDashboard },
         { key: "pipeline", label: "Pipeline", icon: KanbanSquare },
-        { key: "accounts", label: "Accounts", icon: Building2 },
-        { key: "activities", label: "Activities", icon: Activity },
-        { key: "forecast", label: "Forecast", icon: TrendingUp },
+        { key: "accounts", label: "Customers", icon: Building2 },
+        { key: "activities", label: "Activity feed", icon: Activity },
+        { key: "forecast", label: "Growth", icon: TrendingUp },
         ...(isOwner ? [{ key: "churn" as const, label: "Churn", icon: TrendingDown }] : []),
       ],
     },
     {
       label: "Management",
       items: [
-        { key: "tasks", label: "Tasks", icon: ListChecks, badge: tasks.length },
+        { key: "tasks", label: "Schedule", icon: ListChecks, badge: tasks.length },
         ...(isOwner
           ? [
               { key: "team" as const, label: "Team", icon: Users },
@@ -180,7 +192,7 @@ export function SidebarContent({ activeView, onNavigate, className }: SidebarCon
             }
           />
           <p className="mt-2 text-2xs text-muted-foreground">
-            {forecast.status === "on-track" ? "Tracking to target" : "Behind target"} ·{" "}
+            {forecast.status === "on-track" ? "Tracking to target" : "Behind target"} Â·{" "}
             {formatCurrencyCompact(forecast.gapToTarget, currency)} to go
           </p>
         </div>
@@ -250,15 +262,161 @@ export function SidebarContent({ activeView, onNavigate, className }: SidebarCon
   );
 }
 
-/** Fixed desktop sidebar (260px) — the mobile equivalent lives in a drawer. */
+function DockAction({
+  label,
+  children,
+  onClick,
+}: {
+  label: string;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={label}
+          className="flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Compact desktop action dock; full navigation remains available in the mobile drawer. */
 export function Sidebar(props: SidebarContentProps) {
+  const {
+    openCreateDialog,
+    setView,
+    opportunities,
+    accounts,
+    accountRecords,
+    openOpportunity,
+    setSearchQuery,
+  } = usePipeline();
+  const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
+  const favorites = React.useMemo(
+    () => favoriteIds.flatMap<{ id: string; label: string; type: "deal" | "customer" }>((id) => {
+      const opportunity = opportunities.find((item) => item.id === id);
+      if (opportunity) return [{ id, label: opportunity.company, type: "deal" }];
+      const account = accountRecords.find((item) => item.id === id);
+      if (account) return [{ id, label: account.name, type: "customer" }];
+      const accountSummary = accounts.find((item) => item.company.trim().toLowerCase() === id);
+      return accountSummary ? [{ id, label: accountSummary.company, type: "customer" }] : [];
+    }),
+    [accountRecords, accounts, favoriteIds, opportunities],
+  );
+
+  React.useEffect(() => {
+    const refreshFavorites = () => setFavoriteIds(readFavoriteIds());
+    refreshFavorites();
+    window.addEventListener(favoriteChangeEventName(), refreshFavorites);
+    return () => window.removeEventListener(favoriteChangeEventName(), refreshFavorites);
+  }, []);
+
+  const openSearch = () => window.dispatchEvent(new Event("salesflow:open-search"));
   return (
     <aside
-      className="fixed inset-y-0 left-0 z-40 hidden border-r border-sidebar-border lg:block"
-      style={{ width: SIDEBAR_WIDTH }}
-      aria-label="Sidebar"
+      className="fixed left-4 top-1/2 z-40 hidden -translate-y-1/2 lg:block"
+      data-active-view={props.activeView}
+      aria-label="Quick actions"
     >
-      <SidebarContent {...props} />
+      <div className="flex w-14 flex-col items-center gap-2 rounded-[28px] bg-slate-950 px-2 py-3 text-white shadow-[0_20px_55px_-18px_rgba(15,23,42,0.65)]">
+        <span className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+          S
+        </span>
+        <DockAction label="Search workspace" onClick={openSearch}>
+          <Search className="h-[18px] w-[18px]" />
+        </DockAction>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Quick create"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="right">Quick create</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="right" align="start" className="w-52">
+            <DropdownMenuItem onSelect={openCreateDialog}><Plus /> New deal</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => {
+              setView("tasks");
+              window.setTimeout(() => window.dispatchEvent(new Event("salesflow:open-followup")), 0);
+            }}><CalendarClock /> New task</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => {
+              setView("accounts");
+              window.setTimeout(() => window.dispatchEvent(new Event("salesflow:open-customer")), 0);
+            }}><Building2 /> New customer</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event("salesflow:open-log-call"))}>
+              <Phone /> Log call
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Favorites${favorites.length ? `, ${favorites.length} saved` : ""}`}
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                >
+                  <Star className="h-[18px] w-[18px]" />
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="right">Favorites</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="right" align="start" className="w-64">
+            <DropdownMenuLabel>Favorites</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {favorites.length ? favorites.map((favorite) => (
+              <DropdownMenuItem
+                key={`${favorite.type}-${favorite.id}`}
+                onSelect={() => {
+                  if (favorite.type === "deal") openOpportunity(favorite.id);
+                  else {
+                    setSearchQuery(favorite.label);
+                    setView("accounts");
+                  }
+                }}
+              >
+                <Star className="fill-current text-primary" />
+                <span className="truncate">{favorite.label}</span>
+                <span className="ml-auto text-[10px] text-muted-foreground">{favorite.type}</span>
+              </DropdownMenuItem>
+            )) : (
+              <p className="px-2 py-3 text-xs text-muted-foreground">
+                Star a deal from its detail panel to keep it here.
+              </p>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DockAction label="Today's agenda" onClick={() => setView("tasks")}>
+          <CalendarDays className="h-[18px] w-[18px]" />
+        </DockAction>
+        <DockAction label="Pipeline" onClick={() => setView("pipeline")}>
+          <KanbanSquare className="h-[18px] w-[18px]" />
+        </DockAction>
+        <div className="my-1 h-px w-7 bg-white/15" />
+        <DockAction label="Settings" onClick={() => setView("settings")}>
+          <Settings className="h-[18px] w-[18px]" />
+        </DockAction>
+        <ThemeToggle />
+      </div>
     </aside>
   );
 }

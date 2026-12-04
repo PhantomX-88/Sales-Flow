@@ -5,11 +5,11 @@
 @layer base {
   :root {
     /* Design tokens ------------------------------------------------------ */
-    --background: 210 40% 98%; /* #F8FAFC */
-    --foreground: 222 47% 11%; /* #0F172A */
+    --background: 42 39% 97%;
+    --foreground: 222 34% 15%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card: 42 60% 99%;
+    --card-foreground: 222 34% 15%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
@@ -18,20 +18,20 @@
     --primary-foreground: 210 40% 98%;
     --primary-soft: 214 95% 96%;
 
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 40 27% 93%;
+    --secondary-foreground: 222 34% 15%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%; /* #64748B */
+    --muted: 40 24% 93%;
+    --muted-foreground: 215 13% 46%;
 
-    --accent: 214 95% 96%;
+    --accent: 40 32% 94%;
     --accent-foreground: 221 83% 45%;
 
     --destructive: 350 89% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%; /* #E2E8F0 */
-    --input: 214 32% 91%;
+    --border: 35 22% 87%;
+    --input: 35 22% 87%;
     --ring: 221 83% 53%;
 
     --success: 160 84% 39%;
@@ -46,10 +46,10 @@
     --danger-foreground: 0 0% 100%;
     --danger-soft: 356 100% 97%;
 
-    --sidebar: 0 0% 100%;
-    --sidebar-foreground: 222 47% 11%;
-    --sidebar-accent: 214 95% 96%;
-    --sidebar-border: 214 32% 91%;
+    --sidebar: 42 60% 99%;
+    --sidebar-foreground: 222 34% 15%;
+    --sidebar-accent: 40 32% 94%;
+    --sidebar-border: 35 22% 87%;
 
     /* Chart palette (light) — mirrors the dark values defined in .dark */
     --chart-grid: 214 32% 91%;
@@ -125,7 +125,23 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+  }
+
+  .dashboard-canvas {
+    background:
+      radial-gradient(ellipse at 12% 0%, hsl(39 84% 90% / 0.45), transparent 34rem),
+      radial-gradient(ellipse at 92% 8%, hsl(217 91% 92% / 0.35), transparent 30rem),
+      hsl(var(--background));
+    background-attachment: fixed;
+  }
+
+  .dark .dashboard-canvas {
+    background:
+      radial-gradient(ellipse at 12% 0%, hsl(38 64% 30% / 0.12), transparent 34rem),
+      radial-gradient(ellipse at 92% 8%, hsl(217 75% 38% / 0.12), transparent 30rem),
+      hsl(var(--background));
+    background-attachment: fixed;
   }
 
   /* Consistent, visible focus rings for keyboard users */
@@ -329,7 +345,7 @@
 
 @layer components {
   .card-surface {
-    @apply rounded-xl border border-border bg-card shadow-card;
+    @apply rounded-[22px] border border-border/80 bg-card/90 shadow-card backdrop-blur-sm;
   }
 }
 

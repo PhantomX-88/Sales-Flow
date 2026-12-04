@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import type { TaskItem } from "@/lib/types";
-import { cn, formatCurrencyCompact, formatDateShort } from "@/lib/utils";
+import { cn, formatCurrencyCompact } from "@/lib/utils";
+import { isOpen } from "@/lib/metrics";
 
 const TASK_TONES: Record<TaskItem["tone"], { label: string; icon: typeof Clock3; className: string }> = {
   danger: { label: "Overdue", icon: CircleAlert, className: "icon-soft-danger" },
@@ -17,19 +18,28 @@ const TASK_TONES: Record<TaskItem["tone"], { label: string; icon: typeof Clock3;
   info: { label: "Follow-up", icon: CalendarClock, className: "icon-soft-primary" },
 };
 
-export function RecentOpportunitiesCard() {
-  const { opportunities, isLoading, currency, openOpportunity, setView, openCreateDialog } = usePipeline();
-  const recent = React.useMemo(
-    () => [...opportunities].sort((a, b) => b.createdDate.localeCompare(a.createdDate)).slice(0, 5),
-    [opportunities],
-  );
+export function PriorityDealsCard({ className }: { className?: string }) {
+  const { opportunities, tasks, isLoading, currency, openOpportunity, setView, openCreateDialog } = usePipeline();
+  const priorityDeals = React.useMemo(() => {
+    const taskByDeal = new Map(tasks.map((task) => [task.opportunityId, task]));
+    return opportunities
+      .filter(isOpen)
+      .sort((a, b) => {
+        const aTask = taskByDeal.get(a.id);
+        const bTask = taskByDeal.get(b.id);
+        const aOverdue = aTask?.tone === "danger" ? 1 : 0;
+        const bOverdue = bTask?.tone === "danger" ? 1 : 0;
+        return bOverdue - aOverdue || b.value - a.value;
+      })
+      .slice(0, 6);
+  }, [opportunities, tasks]);
 
   return (
-    <Card className="overflow-hidden">
+    <Card className={cn("overflow-hidden", className)}>
       <div className="flex items-start justify-between gap-3 border-b border-border p-5">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">Recent opportunities</h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">New and recently added deals</p>
+          <h2 className="text-[15px] font-semibold tracking-tight">Priority deals</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">High-value opportunities and follow-ups that need a nudge</p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setView("pipeline")}>
           View all <ArrowUpRight aria-hidden="true" />
@@ -37,33 +47,45 @@ export function RecentOpportunitiesCard() {
       </div>
 
       {isLoading ? (
-        <div className="space-y-3 p-5" aria-label="Loading recent opportunities">
+        <div className="space-y-3 p-5" aria-label="Loading priority deals">
           {[0, 1, 2].map((row) => <div key={row} className="h-12 animate-pulse rounded-lg bg-muted" />)}
         </div>
-      ) : recent.length ? (
-        <ul className="divide-y divide-border">
-          {recent.map((opportunity) => (
+      ) : priorityDeals.length ? (
+        <ul className="grid gap-3 p-4 sm:grid-cols-2">
+          {priorityDeals.map((opportunity) => {
+            const task = tasks.find((item) => item.opportunityId === opportunity.id);
+            const overdue = task?.tone === "danger";
+            return (
             <li key={opportunity.id}>
               <button
                 type="button"
                 onClick={() => openOpportunity(opportunity.id)}
-                className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+                className="flex h-full w-full items-start gap-3 rounded-2xl border border-border/70 bg-background/60 p-3.5 text-left transition-colors hover:border-primary/30 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary" aria-hidden="true">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary" aria-hidden="true">
                   {opportunity.company.trim().slice(0, 1).toUpperCase() || "—"}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">{opportunity.company}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">{opportunity.contact}</span>
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="truncate text-[13px] font-semibold">{opportunity.company}</span>
+                    <span className="shrink-0 text-[13px] font-semibold tabular">{formatCurrencyCompact(opportunity.value, currency)}</span>
+                  </span>
+                  <span className="mt-1 flex items-center justify-between gap-2">
+                    <StageBadge stage={opportunity.stage} />
+                    {overdue ? (
+                      <span className="soft-danger">Overdue</span>
+                    ) : task ? (
+                      <span className="soft-primary">Next step</span>
+                    ) : null}
+                  </span>
+                  <span className="mt-2 block truncate text-2xs text-muted-foreground">
+                    {task ? `${task.title} · ${task.dueLabel}` : "No follow-up scheduled"}
+                  </span>
                 </span>
-                <span className="hidden shrink-0 text-right sm:block">
-                  <span className="block text-[13px] font-semibold tabular">{formatCurrencyCompact(opportunity.value, currency)}</span>
-                  <span className="mt-1 block text-2xs text-muted-foreground">Added {formatDateShort(opportunity.createdDate)}</span>
-                </span>
-                <StageBadge stage={opportunity.stage} className="hidden md:inline-flex" />
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : (
         <div className="flex flex-col items-center px-5 py-8 text-center">
@@ -85,8 +107,8 @@ export function TasksActivityCard() {
     <Card className="overflow-hidden">
       <div className="flex items-start justify-between gap-3 border-b border-border p-5">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">Tasks &amp; activity</h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">Follow-ups and recent team updates</p>
+          <h2 className="text-[15px] font-semibold tracking-tight">Today&apos;s follow-ups</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">Your next steps and the latest team updates</p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setView("tasks")}>
           View all <ArrowUpRight aria-hidden="true" />

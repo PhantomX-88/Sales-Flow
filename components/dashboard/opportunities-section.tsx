@@ -47,6 +47,9 @@ export function OpportunitiesSection() {
     rangeEnd,
     isLoading,
     currency,
+    ownerNames,
+    filters,
+    updateFilter,
   } = usePipeline();
 
   const handleViewChange = (value: string) => {
@@ -66,6 +69,39 @@ export function OpportunitiesSection() {
             {metrics.overdueCount} overdue
           </p>
         </div>
+
+        {ownerNames.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Rep</span>
+            <button
+              type="button"
+              aria-pressed={filters.owner === "all"}
+              onClick={() => updateFilter("owner", "all")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                filters.owner === "all"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card/70 text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              Everyone
+            </button>
+            {ownerNames.map((owner) => (
+              <button
+                key={owner}
+                type="button"
+                aria-pressed={filters.owner === owner}
+                onClick={() => updateFilter("owner", filters.owner === owner ? "all" : owner)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  filters.owner === owner
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card/70 text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {owner}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-56">

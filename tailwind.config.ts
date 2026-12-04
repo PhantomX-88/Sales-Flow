@@ -17,7 +17,10 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "var(--font-inter)",
+          "Urbanist",
+          "Plus Jakarta Sans",
+          "Inter",
+          "Aptos",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",

@@ -5,6 +5,7 @@ import { CalendarPlus, CheckCircle2, Circle, CircleAlert, Clock, MessageCircle }
 
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { ScheduleCalendar } from "@/components/dashboard/schedule-calendar";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -81,9 +82,11 @@ export function TasksView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tasks"
-        description="Keep follow-ups tied to your opportunities. Scheduled tasks stay here until completed, alongside reminders from your pipeline."
+        title="Schedule"
+        description="Keep follow-ups tied to your opportunities. Your upcoming and overdue next steps stay here until completed."
       />
+
+      <ScheduleCalendar />
 
       <Card className="p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

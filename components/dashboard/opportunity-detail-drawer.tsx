@@ -12,6 +12,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  Star,
   Trash2,
   Trophy,
   User,
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/sheet";
 import { getSupabaseClient } from "@/lib/supabase";
 import { Textarea } from "@/components/ui/textarea";
+import { favoriteChangeEventName, readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
 import { STAGE_ORDER } from "@/lib/pipeline-config";
 import { DealLifecyclePanel } from "@/components/dashboard/deal-lifecycle-panel";
 import { WhatsAppActionDialog } from "@/components/dashboard/whatsapp-action-dialog";
@@ -110,13 +112,22 @@ export function OpportunityDetailDrawer() {
   const [activityDueDate, setActivityDueDate] = React.useState("");
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   /* Phase 4: owner-only reassignment picker state. */
+  const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
   const [teamMembers, setTeamMembers] = React.useState<{ userId: string; fullName: string }[]>([]);
   const [reassignTo, setReassignTo] = React.useState("");
 
   /* "Log activity" from the Needs attention queue opens this drawer ready. */
   React.useEffect(() => {
+    const refreshFavorites = () => setFavoriteIds(readFavoriteIds());
+    refreshFavorites();
+    window.addEventListener(favoriteChangeEventName(), refreshFavorites);
+    return () => window.removeEventListener(favoriteChangeEventName(), refreshFavorites);
+  }, []);
+
+  React.useEffect(() => {
     if (logActivityIntent && selectedOpportunity?.id === logActivityIntent) {
       setLoggingActivity(true);
+      setActivityType("call");
       clearLogActivityIntent();
     }
   }, [clearLogActivityIntent, logActivityIntent, selectedOpportunity?.id]);
@@ -177,6 +188,23 @@ export function OpportunityDetailDrawer() {
                     </SheetDescription>
                   </div>
                 </div>
+                  {opportunity ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={favoriteIds.includes(opportunity.id) ? "Remove from favorites" : "Add to favorites"}
+                      aria-pressed={favoriteIds.includes(opportunity.id)}
+                      onClick={() => setFavoriteIds(toggleFavoriteId(opportunity.id))}
+                    >
+                      <Star
+                        className={cn(
+                          "h-4 w-4",
+                          favoriteIds.includes(opportunity.id) && "fill-current text-primary",
+                        )}
+                      />
+                    </Button>
+                  ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <span className="text-[22px] font-bold leading-none tracking-tight tabular">

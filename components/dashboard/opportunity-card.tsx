@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, Clock3 } from "lucide-react";
+import { AlertCircle, CalendarDays, Clock3, ListTodo } from "lucide-react";
 
 import { OpportunityActions } from "@/components/dashboard/opportunity-actions";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
@@ -84,8 +84,10 @@ export function KanbanCard({
   onDragEnd,
   isDragging,
 }: KanbanCardProps) {
-  const { openOpportunity, today, currency } = usePipeline();
+  const { openOpportunity, today, currency, tasks } = usePipeline();
   const tone = closeDateTone(opportunity.expectedCloseDate, today);
+  const followUp = tasks.find((task) => task.opportunityId === opportunity.id);
+  const isOverdue = followUp?.tone === "danger";
 
   return (
     <article
@@ -115,6 +117,26 @@ export function KanbanCard({
       </div>
 
       <p className="mt-2.5 text-sm font-semibold tabular">{formatCurrency(opportunity.value, currency)}</p>
+
+      <button
+        type="button"
+        onClick={() => openOpportunity(opportunity.id)}
+        className={cn(
+          "mt-2 flex w-full items-center gap-1.5 truncate rounded-lg px-2 py-1.5 text-left text-[10px] font-medium",
+          isOverdue
+            ? "bg-danger/10 text-danger"
+            : followUp
+              ? "bg-primary/10 text-primary"
+              : "bg-muted/70 text-muted-foreground",
+        )}
+      >
+        {isOverdue ? <AlertCircle className="h-3 w-3 shrink-0" /> : <ListTodo className="h-3 w-3 shrink-0" />}
+        <span className="truncate">
+          {followUp
+            ? `${followUp.title} · ${followUp.dueLabel}`
+            : "No follow-up scheduled"}
+        </span>
+      </button>
 
       <div className="mt-2 space-y-1.5">
         <div className="flex items-center justify-between text-2xs text-muted-foreground">

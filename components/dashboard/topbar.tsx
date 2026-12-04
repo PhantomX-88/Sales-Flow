@@ -3,20 +3,22 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  CalendarPlus,
+  Activity,
   Download,
   LogOut,
   Menu,
-  Plus,
   Search,
+  ShieldCheck,
   Settings,
+  TrendingDown,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { NotificationMenu } from "@/components/dashboard/notification-menu";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ACTIVITY_STYLES } from "@/components/dashboard/activity-feed";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,28 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { pluralize } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 interface SearchFieldProps {
   inputRef?: React.RefObject<HTMLInputElement>;
@@ -58,7 +82,7 @@ function SearchField({ inputRef, className, showShortcutHint }: SearchFieldProps
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search opportunities..."
+          placeholder="Search deals, customers..."
           aria-label="Search opportunities by company, contact, owner, stage or lead source"
           className="pl-9 pr-20 [&::-webkit-search-cancel-button]:hidden"
         />
@@ -98,34 +122,103 @@ function SearchField({ inputRef, className, showShortcutHint }: SearchFieldProps
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const {
     exportCsv,
-    openCreateDialog,
     setView,
     updateFilter,
     ownerNames,
     searchQuery,
+    view,
+    activities,
+    openOpportunity,
+    openActivityLog,
+    opportunities,
+    accountRecords,
+    accounts,
+    setSearchQuery,
   } = usePipeline();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const router = useRouter();
   const { signOut, organization, membershipRole } = useAuth();
+  const [activityOpen, setActivityOpen] = React.useState(false);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [logCallOpen, setLogCallOpen] = React.useState(false);
+  const [callOpportunityId, setCallOpportunityId] = React.useState("");
+  const openOpportunities = opportunities.filter(
+    (opportunity) => opportunity.stage !== "Closed Won" && opportunity.stage !== "Closed Lost",
+  );
 
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        setSearchOpen(true);
+        window.setTimeout(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }, 0);
       }
     };
 
+    const openSearch = () => {
+      setSearchOpen(true);
+      window.setTimeout(() => searchInputRef.current?.focus(), 0);
+    };
+    const openCallDialog = () => setLogCallOpen(true);
     window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
+    window.addEventListener("salesflow:open-search", openSearch);
+    window.addEventListener("salesflow:open-log-call", openCallDialog);
+    return () => {
+      window.removeEventListener("keydown", handleShortcut);
+      window.removeEventListener("salesflow:open-search", openSearch);
+      window.removeEventListener("salesflow:open-log-call", openCallDialog);
+    };
   }, []);
 
+  React.useEffect(() => {
+    if (logCallOpen && !openOpportunities.some((opportunity) => opportunity.id === callOpportunityId)) {
+      setCallOpportunityId(openOpportunities[0]?.id ?? "");
+    }
+  }, [callOpportunityId, logCallOpen, openOpportunities]);
+
+  React.useEffect(() => {
+    if (!searchOpen) return;
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
+  }, [searchOpen]);
+
   const currentUser = ownerNames[0] ?? "Emmanuel A.";
+  const primaryNavigation = [
+    { label: "Overview", view: "overview" as const, active: view === "overview" },
+    { label: "Pipeline", view: "pipeline" as const, active: view === "pipeline" },
+    { label: "Customers", view: "accounts" as const, active: view === "accounts" },
+    { label: "Schedule", view: "tasks" as const, active: view === "tasks" },
+    { label: "Growth", view: "forecast" as const, active: view === "forecast" },
+  ];
+  const query = searchQuery.trim().toLowerCase();
+  const matchingDeals = query
+    ? opportunities.filter((opportunity) =>
+        [opportunity.company, opportunity.contact, opportunity.owner, opportunity.email ?? ""]
+          .some((value) => value.toLowerCase().includes(query)),
+      ).slice(0, 5)
+    : [];
+  const matchingCustomers = query
+    ? [
+        ...accountRecords.map((account) => ({ id: account.id, name: account.name })),
+        ...accounts
+          .filter((account) => !accountRecords.some(
+            (record) => record.name.trim().toLowerCase() === account.company.trim().toLowerCase(),
+          ))
+          .map((account) => ({ id: account.company.trim().toLowerCase(), name: account.company })),
+      ]
+        .filter((account) => account.name.toLowerCase().includes(query))
+        .slice(0, 5)
+    : [];
+  const matchingPages = primaryNavigation.filter((item) =>
+    item.label.toLowerCase().includes(query),
+  );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
+      <div className="flex h-[76px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Button
           variant="ghost"
           size="icon"
@@ -136,54 +229,88 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           <Menu className="h-5 w-5" />
         </Button>
 
-        <SearchField
-          inputRef={searchInputRef}
-          showShortcutHint
-          className="hidden max-w-md flex-1 md:block"
-        />
-
-        {organization?.tag ? (
-          <span
-            title={organization.name}
-            aria-label={`Company tag ${organization.tag}`}
-            className="max-w-[5.5rem] truncate rounded-md border border-border bg-muted px-1.5 py-1 text-[11px] font-semibold text-muted-foreground sm:max-w-none sm:px-2 sm:text-xs"
-          >
-            {organization.tag}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+            S
           </span>
-        ) : null}
+          <div className="hidden min-w-0 sm:block">
+            <p className="text-[14px] font-bold leading-tight tracking-tight">SalesFlow</p>
+            <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {organization?.tag || "Revenue workspace"}
+            </p>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" className="hidden flex-1 items-center justify-center lg:flex">
+          <div className="flex items-center gap-1 rounded-full border border-border/75 bg-card/80 p-1 shadow-sm">
+            {primaryNavigation.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                aria-current={item.active ? "page" : undefined}
+                onClick={() => setView(item.view)}
+                className={`rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                  item.active
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-9 rounded-full px-3 text-[13px] text-muted-foreground">
+                  More
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setView("activities")}><Activity /> Activity feed</DropdownMenuItem>
+                {membershipRole === "owner" ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => setView("team")}><Users /> Team</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setView("approvals")}><ShieldCheck /> Approvals</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setView("churn")}><TrendingDown /> Churn</DropdownMenuItem>
+                  </>
+                ) : null}
+                <DropdownMenuItem onSelect={() => setView("settings")}><Settings /> Settings</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </nav>
 
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <ThemeToggle />
-
-          <NotificationMenu />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground"
+                aria-label="Search workspace"
+                onClick={() => setSearchOpen(true)}
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Search · Ctrl K</TooltipContent>
+          </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
-                className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
-                onClick={() => exportCsv()}
-                aria-label="Export filtered opportunities to CSV"
+                className="text-muted-foreground hover:text-foreground"
+                aria-label="Open recent activity"
+                onClick={() => setActivityOpen(true)}
               >
-                <Download className="h-4 w-4" />
+                <Activity className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Export filtered opportunities (CSV)</TooltipContent>
+            <TooltipContent>Recent activity</TooltipContent>
           </Tooltip>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" className="h-9"><Plus className="h-4 w-4" />Create</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={openCreateDialog}><Plus /> New opportunity</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {
-                setView("tasks");
-                window.setTimeout(() => window.dispatchEvent(new Event("salesflow:open-followup")), 0);
-              }}><CalendarPlus /> New follow-up</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NotificationMenu />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -215,6 +342,16 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 <Settings />
                 Organization settings
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => window.dispatchEvent(new KeyboardEvent("keydown", {
+                  key: "k",
+                  ctrlKey: true,
+                  bubbles: true,
+                }))}
+              >
+                <Search />
+                Search workspace · Ctrl K
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => {
@@ -230,10 +367,176 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         </div>
       </div>
 
-      <div className="px-4 pb-3 md:hidden">
-        <SearchField inputRef={searchInputRef} />
-      </div>
+      <Sheet open={activityOpen} onOpenChange={setActivityOpen}>
+        <SheetContent side="right" className="p-0">
+          <SheetHeader className="border-b border-border pb-4 pr-12">
+            <SheetTitle>Recent activity</SheetTitle>
+            <SheetDescription>The latest logged updates across your deals.</SheetDescription>
+          </SheetHeader>
+          <div className="max-h-[calc(100vh-7rem)] overflow-y-auto p-3">
+            {activities.slice(0, 16).length ? (
+              <ol className="space-y-1">
+                {activities.slice(0, 16).map((activity) => {
+                  const { icon: Icon, className } = ACTIVITY_STYLES[activity.type];
+                  return (
+                    <li key={activity.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted/70"
+                        onClick={() => {
+                          setActivityOpen(false);
+                          if (activity.opportunityId) openOpportunity(activity.opportunityId);
+                        }}
+                      >
+                        <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${className}`}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-medium leading-snug">{activity.text}</span>
+                          <span className="mt-1 block text-2xs text-muted-foreground">{activity.time}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className="px-3 py-8 text-center text-sm text-muted-foreground">No activity has been logged yet.</p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
+      <Dialog
+        open={searchOpen}
+        onOpenChange={(open) => {
+          setSearchOpen(open);
+          if (!open) setSearchQuery("");
+        }}
+      >
+        <DialogContent className="max-h-[80vh] overflow-hidden p-0 sm:max-w-xl">
+          <DialogTitle className="sr-only">Search SalesFlow</DialogTitle>
+          <DialogDescription className="sr-only">Search pages, customers, and deals.</DialogDescription>
+          <div className="border-b border-border p-4">
+            <SearchField inputRef={searchInputRef} showShortcutHint />
+          </div>
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto p-3">
+            {query ? (
+              <>
+                {matchingPages.length ? (
+                  <section>
+                    <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Pages</p>
+                    {matchingPages.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-muted"
+                        onClick={() => {
+                          setView(item.view);
+                          setSearchOpen(false);
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </section>
+                ) : null}
+                {matchingCustomers.length ? (
+                  <section>
+                    <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Customers</p>
+                    {matchingCustomers.map((account) => (
+                      <button
+                        key={account.id}
+                        type="button"
+                        className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-muted"
+                        onClick={() => {
+                          setView("accounts");
+                          setSearchOpen(false);
+                        }}
+                      >
+                        {account.name}
+                      </button>
+                    ))}
+                  </section>
+                ) : null}
+                {matchingDeals.length ? (
+                  <section>
+                    <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Deals</p>
+                    {matchingDeals.map((opportunity) => (
+                      <button
+                        key={opportunity.id}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-muted"
+                        onClick={() => {
+                          openOpportunity(opportunity.id);
+                          setSearchOpen(false);
+                        }}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{opportunity.company}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{opportunity.contact} · {opportunity.stage}</span>
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold tabular text-muted-foreground">
+                          {opportunity.owner}
+                        </span>
+                      </button>
+                    ))}
+                  </section>
+                ) : null}
+                {!matchingPages.length && !matchingCustomers.length && !matchingDeals.length ? (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">No pages, customers, or deals match that search.</p>
+                ) : null}
+              </>
+            ) : (
+              <div className="px-3 py-5 text-center text-sm text-muted-foreground">
+                Search pages, customers, and deals. Press <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">Esc</kbd> to close.
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={logCallOpen} onOpenChange={setLogCallOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Log a call</DialogTitle>
+            <DialogDescription>
+              Choose the deal to log this call against. You can add the outcome and next step in the call record.
+            </DialogDescription>
+          </DialogHeader>
+          {openOpportunities.length ? (
+            <Select value={callOpportunityId} onValueChange={setCallOpportunityId}>
+              <SelectTrigger aria-label="Choose a deal for this call">
+                <SelectValue placeholder="Choose a deal" />
+              </SelectTrigger>
+              <SelectContent>
+                {openOpportunities.map((opportunity) => (
+                  <SelectItem key={opportunity.id} value={opportunity.id}>
+                    {opportunity.company} · {opportunity.contact}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+              Add an open deal before logging a call.
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setLogCallOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              disabled={!callOpportunityId || !openOpportunities.some((opportunity) => opportunity.id === callOpportunityId)}
+              onClick={() => {
+                openActivityLog(callOpportunityId);
+                setLogCallOpen(false);
+              }}
+            >
+              Open call log
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

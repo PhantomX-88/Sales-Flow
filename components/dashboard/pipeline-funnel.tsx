@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn, formatCurrency, formatCurrencyCompact, STAGE_DOT_STYLES } from "@/lib/utils";
 
 export function PipelineFunnel({ className }: { className?: string }) {
-  const { funnel, isLoading, currency } = usePipeline();
+  const { funnel, isLoading, currency, setView, updateFilter } = usePipeline();
 
   if (isLoading) {
     return (
@@ -27,7 +27,6 @@ export function PipelineFunnel({ className }: { className?: string }) {
     );
   }
 
-  const maxCount = Math.max(...funnel.map((stage) => stage.reachedCount), 1);
   const totalDeals = funnel.reduce((total, stage) => total + stage.reachedCount, 0);
 
   return (
@@ -47,7 +46,9 @@ export function PipelineFunnel({ className }: { className?: string }) {
 
       <div className="flex-1 space-y-3.5 p-5">
         {funnel.map((stage, index) => {
-          const width = Math.max((stage.reachedCount / maxCount) * 100, 6);
+          const width = totalDeals
+            ? Math.max((stage.reachedCount / totalDeals) * 100, stage.reachedCount ? 2 : 0)
+            : 0;
 
           return (
             <div key={stage.stage} className="space-y-1.5">
@@ -57,7 +58,16 @@ export function PipelineFunnel({ className }: { className?: string }) {
                     className={cn("h-2 w-2 shrink-0 rounded-full", STAGE_DOT_STYLES[stage.stage])}
                     aria-hidden="true"
                   />
-                  <span className="truncate font-medium">{stage.stage}</span>
+                  <button
+                    type="button"
+                    className="truncate text-left font-medium hover:text-primary"
+                    onClick={() => {
+                      updateFilter("stage", stage.stage);
+                      setView("pipeline");
+                    }}
+                  >
+                    {stage.stage}
+                  </button>
                 </span>
                 <span className="flex shrink-0 items-center gap-3 text-2xs text-muted-foreground">
                   <span className="tabular">

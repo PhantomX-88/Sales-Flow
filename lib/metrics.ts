@@ -150,7 +150,7 @@ export function computeFunnel(opportunities: Opportunity[]): FunnelStage[] {
 export function computeMonthlyRevenue(
   opportunities: Opportunity[],
   today: string,
-  months = 6,
+  months = 12,
 ): MonthlyRevenuePoint[] {
   const base = parseDate(today);
   const points: MonthlyRevenuePoint[] = [];
