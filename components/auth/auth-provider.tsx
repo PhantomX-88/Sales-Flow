@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
-import type { OrganizationBankDetails, OrganizationFxSettings } from "@/lib/types";
+import type { OrganizationBankDetails, OrganizationFxSettings, OrganizationEmailConfig } from "@/lib/types";
 
 interface AuthContextValue {
   isAuthenticated: boolean;
@@ -28,7 +28,7 @@ interface AuthContextValue {
   signOut: () => void;
 }
 
-export interface OrganizationSetupDetails extends OrganizationBankDetails {
+export interface OrganizationSetupDetails extends OrganizationBankDetails, OrganizationEmailConfig {
   name: string;
   tag: string;
   industry: string;
@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { data: org, error: organizationError } = await supabase
         .from("organizations")
-        .select("id, name, tag, industry, country, expected_sub_users, revenue_target, currency, target_period, expected_transactions_per_month, average_deal_size, team_type, enabled_features, onboarding_completed, bank_name, bank_account_name, bank_account_number, bank_payment_notes, usd_ngn_exchange_rate, fx_rate_updated_at")
+        .select("id, name, tag, industry, country, expected_sub_users, revenue_target, currency, target_period, expected_transactions_per_month, average_deal_size, team_type, enabled_features, onboarding_completed, bank_name, bank_account_name, bank_account_number, bank_payment_notes, email_provider, smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_secure, usd_ngn_exchange_rate, fx_rate_updated_at")
         .eq("id", resolvedOrganizationId)
         .single();
       if (organizationError) return { organizationId: null, error: organizationError.message };
@@ -112,6 +112,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bankAccountName: String(org.bank_account_name ?? ""),
         bankAccountNumber: String(org.bank_account_number ?? ""),
         bankPaymentNotes: String(org.bank_payment_notes ?? ""),
+        emailProvider: org.email_provider === "smtp" ? "smtp" : "resend",
+        smtpHost: String(org.smtp_host ?? ""),
+        smtpPort: Number(org.smtp_port ?? 587),
+        smtpUser: String(org.smtp_user ?? ""),
+        smtpPassword: String(org.smtp_password ?? ""),
+        smtpFrom: String(org.smtp_from ?? ""),
+        smtpSecure: org.smtp_secure ?? true,
         usdNgnExchangeRate: Number(org.usd_ngn_exchange_rate ?? 1650),
         fxRateUpdatedAt: String(org.fx_rate_updated_at ?? ""),
         onboardingCompleted: Boolean(org.onboarding_completed),
@@ -285,6 +292,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setup_bank_account_name: details.bankAccountName,
       setup_bank_account_number: details.bankAccountNumber,
       setup_bank_payment_notes: details.bankPaymentNotes,
+      setup_email_provider: details.emailProvider,
+      setup_smtp_host: details.smtpHost,
+      setup_smtp_port: details.smtpPort,
+      setup_smtp_user: details.smtpUser,
+      setup_smtp_password: details.smtpPassword,
+      setup_smtp_from: details.smtpFrom,
+      setup_smtp_secure: details.smtpSecure,
     });
     if (error || !data) return { organizationId: null, error: error?.message ?? "Organization setup did not return an ID." };
 

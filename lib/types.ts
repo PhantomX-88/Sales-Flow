@@ -145,6 +145,16 @@ export interface OrganizationBankDetails {
   bankPaymentNotes: string;
 }
 
+export interface OrganizationEmailConfig {
+  emailProvider: "resend" | "smtp";
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+  smtpFrom?: string;
+  smtpSecure?: boolean;
+}
+
 export interface OrganizationFxSettings {
   usdNgnExchangeRate: number;
   fxRateUpdatedAt: string;

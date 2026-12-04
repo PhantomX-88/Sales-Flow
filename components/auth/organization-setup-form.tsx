@@ -39,6 +39,13 @@ const EMPTY_SETUP: OrganizationSetupDetails = {
   bankAccountName: "",
   bankAccountNumber: "",
   bankPaymentNotes: "",
+  emailProvider: "resend",
+  smtpHost: "",
+  smtpPort: 587,
+  smtpUser: "",
+  smtpPassword: "",
+  smtpFrom: "",
+  smtpSecure: true,
 };
 
 function Field({
@@ -236,60 +243,142 @@ export function OrganizationSetupForm({
       ) : null}
 
       {(settingsMode || step === 1) ? (
-        <section className="space-y-4 border-t border-border pt-5" aria-labelledby="bank-settlement-heading">
-          <div>
-            <h3 id="bank-settlement-heading" className="text-sm font-semibold">Bank Settlement &amp; Invoicing Details</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Optional corporate payment details to include on invoices.
-            </p>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="org-bank-name" label="Bank Name">
-              <Input
-                id="org-bank-name"
-                placeholder="Zenith Bank, GTBank, Providus"
-                value={setup.bankName}
-                onChange={(event) => update("bankName", event.target.value)}
-                maxLength={120}
-              />
-            </Field>
-            <Field id="org-bank-account-name" label="Corporate Account Name">
-              <Input
-                id="org-bank-account-name"
-                placeholder="Lakeside Technologies Ltd"
-                value={setup.bankAccountName}
-                onChange={(event) => update("bankAccountName", event.target.value)}
-                maxLength={120}
-              />
-            </Field>
-            <Field id="org-bank-account-number" label="10-Digit NUBAN Account Number">
-              <Input
-                id="org-bank-account-number"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]{10}"
-                maxLength={10}
-                placeholder="0123456789"
-                value={setup.bankAccountNumber}
-                onChange={(event) => update("bankAccountNumber", event.target.value.replace(/\D/g, "").slice(0, 10))}
-                aria-describedby="org-bank-account-number-hint"
-              />
-              <p id="org-bank-account-number-hint" className="text-xs text-muted-foreground">
-                Leave blank if you do not want to display an account number.
+        <>
+          <section className="space-y-4 border-t border-border pt-5" aria-labelledby="bank-settlement-heading">
+            <div>
+              <h3 id="bank-settlement-heading" className="text-sm font-semibold">Bank Settlement &amp; Invoicing Details</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Optional corporate payment details to include on invoices.
               </p>
-            </Field>
-            <Field id="org-bank-payment-notes" label="Additional Payment Instructions">
-              <textarea
-                id="org-bank-payment-notes"
-                className={`${selectClass} min-h-20 resize-y`}
-                value={setup.bankPaymentNotes}
-                onChange={(event) => update("bankPaymentNotes", event.target.value)}
-                maxLength={1000}
-                rows={3}
-              />
-            </Field>
-          </div>
-        </section>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="org-bank-name" label="Bank Name">
+                <Input
+                  id="org-bank-name"
+                  placeholder="Zenith Bank, GTBank, Providus"
+                  value={setup.bankName}
+                  onChange={(event) => update("bankName", event.target.value)}
+                  maxLength={120}
+                />
+              </Field>
+              <Field id="org-bank-account-name" label="Corporate Account Name">
+                <Input
+                  id="org-bank-account-name"
+                  placeholder="Lakeside Technologies Ltd"
+                  value={setup.bankAccountName}
+                  onChange={(event) => update("bankAccountName", event.target.value)}
+                  maxLength={120}
+                />
+              </Field>
+              <Field id="org-bank-account-number" label="10-Digit NUBAN Account Number">
+                <Input
+                  id="org-bank-account-number"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="0123456789"
+                  value={setup.bankAccountNumber}
+                  onChange={(event) => update("bankAccountNumber", event.target.value.replace(/\D/g, "").slice(0, 10))}
+                  aria-describedby="org-bank-account-number-hint"
+                />
+                <p id="org-bank-account-number-hint" className="text-xs text-muted-foreground">
+                  Leave blank if you do not want to display an account number.
+                </p>
+              </Field>
+              <Field id="org-bank-payment-notes" label="Additional Payment Instructions">
+                <textarea
+                  id="org-bank-payment-notes"
+                  className={`${selectClass} min-h-20 resize-y`}
+                  value={setup.bankPaymentNotes}
+                  onChange={(event) => update("bankPaymentNotes", event.target.value)}
+                  maxLength={1000}
+                  rows={3}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section className="space-y-4 border-t border-border pt-5" aria-labelledby="email-config-heading">
+            <div>
+              <h3 id="email-config-heading" className="text-sm font-semibold">Email Configuration</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Configure how invitation emails are sent. Use Resend (default) or custom SMTP.
+              </p>
+            </div>
+            <div className="space-y-4">
+              <Field id="org-email-provider" label="Email Provider">
+                <select id="org-email-provider" className={selectClass} value={setup.emailProvider} onChange={(event) => update("emailProvider", event.target.value as OrganizationSetupDetails["emailProvider"])}>
+                  <option value="resend">Resend (default)</option>
+                  <option value="smtp">Custom SMTP</option>
+                </select>
+              </Field>
+              {setup.emailProvider === "smtp" ? (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field id="org-smtp-host" label="SMTP Host">
+                    <Input
+                      id="org-smtp-host"
+                      placeholder="smtp.example.com"
+                      value={setup.smtpHost}
+                      onChange={(event) => update("smtpHost", event.target.value)}
+                      maxLength={120}
+                    />
+                  </Field>
+                  <Field id="org-smtp-port" label="SMTP Port">
+                    <Input
+                      id="org-smtp-port"
+                      type="number"
+                      min={1}
+                      max={65535}
+                      step={1}
+                      value={setup.smtpPort}
+                      onChange={(event) => update("smtpPort", Number(event.target.value))}
+                    />
+                  </Field>
+                  <Field id="org-smtp-user" label="SMTP Username">
+                    <Input
+                      id="org-smtp-user"
+                      placeholder="user@example.com"
+                      value={setup.smtpUser}
+                      onChange={(event) => update("smtpUser", event.target.value)}
+                      maxLength={120}
+                    />
+                  </Field>
+                  <Field id="org-smtp-password" label="SMTP Password">
+                    <Input
+                      id="org-smtp-password"
+                      type="password"
+                      placeholder="••••••••"
+                      value={setup.smtpPassword}
+                      onChange={(event) => update("smtpPassword", event.target.value)}
+                      autoComplete="current-password"
+                    />
+                  </Field>
+                  <Field id="org-smtp-from" label="From Address">
+                    <Input
+                      id="org-smtp-from"
+                      type="email"
+                      placeholder="SalesFlow <noreply@company.com>"
+                      value={setup.smtpFrom}
+                      onChange={(event) => update("smtpFrom", event.target.value)}
+                      maxLength={120}
+                    />
+                  </Field>
+                  <Field id="org-smtp-secure" label="Use TLS/SSL">
+                    <select id="org-smtp-secure" className={selectClass} value={String(setup.smtpSecure)} onChange={(event) => update("smtpSecure", event.target.value === "true")}>
+                      <option value="true">Yes (recommended)</option>
+                      <option value="false">No</option>
+                    </select>
+                  </Field>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Using Resend for invitation emails. Configure RESEND_API_KEY in your environment.
+                </p>
+              )}
+            </div>
+          </section>
+        </>
       ) : null}
 
       {(settingsMode || step === 2) ? (

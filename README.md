@@ -323,7 +323,7 @@ The reporting-period tabs on revenue charts select the chart's date range; the f
 | Route | Purpose |
 | --- | --- |
 | `POST /api/team/invite` | Verify caller is an active owner, create + email the invitation |
-| `POST /api/team/resend` | Rotate token, extend expiry by 7 days, re-email (max 3 resends) |
+| `POST /api/team/resend` | Rotate token, extend expiry by 3 hours, re-email (max 3 resends) |
 | `POST /api/team/revoke` | Kill a pending invitation immediately |
 | `GET /api/invite/lookup?token=` | Public token validation for the `/accept-invite` screen |
 

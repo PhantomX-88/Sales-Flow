@@ -79,7 +79,7 @@ on conflict (organization_id, user_id) do update set target_amount = excluded.ta
 insert into public.invitations (id, organization_id, email, full_name, role, personal_target, target_period, token_hash, status, expires_at, invited_by)
 values
   ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-aaaa00000001', 'alice@phase2.test', 'Alice Invitee', 'sales_rep', 5000, 'monthly',
-   encode(sha256(convert_to('phase2-test-raw-token-alice-01', 'UTF8')), 'hex'), 'pending', now() + interval '7 days', '00000000-0000-4000-8000-0000000000a1'),
+   encode(sha256(convert_to('phase2-test-raw-token-alice-01', 'UTF8')), 'hex'), 'pending', now() + interval '3 hours', '00000000-0000-4000-8000-0000000000a1'),
   ('00000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-aaaa00000001', 'stale@phase2.test', 'Stale Invitee', 'sales_rep', 0, 'monthly',
    encode(sha256(convert_to('phase2-test-raw-token-stale-01', 'UTF8')), 'hex'), 'pending', now() - interval '1 day', '00000000-0000-4000-8000-0000000000a1')
 on conflict (id) do nothing;

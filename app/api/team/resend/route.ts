@@ -1,6 +1,6 @@
 import { jsonError } from "@/lib/server/http";
 import { requireActiveOwner } from "@/lib/server/auth";
-import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
+import { resolveSiteUrl, sendInvitationEmail, type EmailConfig } from "@/lib/server/mailer";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
 
 const MAX_SENDS_PER_INVITE = 4; // 1 initial send + 3 resends
@@ -8,7 +8,7 @@ const MAX_SENDS_PER_INVITE = 4; // 1 initial send + 3 resends
 /**
  * POST /api/team/resend — owner only.
  * Issues a NEW token (invalidating the previous link), extends expiry by
- * 7 days, increments send_count and re-emails. Capped at 3 resends.
+ * 3 hours, increments send_count and re-emails. Capped at 3 resends.
  */
 export async function POST(request: Request) {
   try {
@@ -42,7 +42,11 @@ export async function POST(request: Request) {
 
     const [{ data: organization, error: organizationError }, { data: inviterProfile, error: profileError }] =
       await Promise.all([
-        admin.from("organizations").select("name, tag").eq("id", organizationId).maybeSingle(),
+        admin
+          .from("organizations")
+          .select("name, tag, email_provider, smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_secure")
+          .eq("id", organizationId)
+          .maybeSingle(),
         admin.from("profiles").select("full_name").eq("id", owner.userId).maybeSingle(),
       ]);
     if (organizationError || profileError) {
@@ -50,8 +54,19 @@ export async function POST(request: Request) {
     }
     if (!organization) return jsonError("Organization not found.", 404);
 
+    // Build email config from organization settings
+    const emailConfig: EmailConfig = {
+      provider: organization.email_provider === "smtp" ? "smtp" : "resend",
+      smtpHost: organization.smtp_host ?? undefined,
+      smtpPort: organization.smtp_port ?? undefined,
+      smtpUser: organization.smtp_user ?? undefined,
+      smtpPassword: organization.smtp_password ?? undefined,
+      smtpFrom: organization.smtp_from ?? undefined,
+      smtpSecure: organization.smtp_secure ?? true,
+    };
+
     const rawToken = generateInviteToken();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
 
     const { data: updated, error: updateError } = await admin
       .from("invitations")
@@ -71,14 +86,17 @@ export async function POST(request: Request) {
     if (!updated) return jsonError("The invitation changed during this request. Refresh and try again.", 409);
 
     const acceptUrl = `${siteUrl}/accept-invite?token=${rawToken}`;
-    const { sent, error: mailError } = await sendInvitationEmail({
-      to: updated.email,
-      organizationName: organization?.name ?? "",
-      organizationTag: organization?.tag ?? "",
-      inviterName: inviterProfile?.full_name ?? "",
-      acceptUrl,
-      expiresAt: updated.expires_at,
-    });
+    const { sent, error: mailError } = await sendInvitationEmail(
+      {
+        to: updated.email,
+        organizationName: organization?.name ?? "",
+        organizationTag: organization?.tag ?? "",
+        inviterName: inviterProfile?.full_name ?? "",
+        acceptUrl,
+        expiresAt: updated.expires_at,
+      },
+      emailConfig,
+    );
 
     const { error: auditError } = await admin.from("audit_log").insert({
       organization_id: organizationId,
@@ -91,7 +109,7 @@ export async function POST(request: Request) {
     if (auditError) console.error("[api/team/resend] audit log insert failed:", auditError.code ?? "unknown");
 
     const warning = [
-      mailError ?? (sent ? null : "Email is not configured (RESEND_API_KEY). Share the invitation link manually."),
+      mailError ?? (sent ? null : "Email is not configured. Share the invitation link manually."),
       auditError ? "The invitation could not be recorded in the audit log." : null,
     ]
       .filter(Boolean)

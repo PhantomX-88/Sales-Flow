@@ -111,6 +111,14 @@ create table if not exists public.organizations (
   bank_account_name text,
   bank_account_number text,
   bank_payment_notes text,
+  -- Email configuration (SMTP) for custom invitation sending
+  email_provider text not null default 'resend' check (email_provider in ('resend', 'smtp')),
+  smtp_host text,
+  smtp_port integer,
+  smtp_user text,
+  smtp_password text,
+  smtp_from text,
+  smtp_secure boolean not null default true,
   usd_ngn_exchange_rate numeric not null default 1650.00,
   fx_rate_updated_at date not null default current_date,
   onboarding_completed boolean not null default false,
@@ -554,7 +562,7 @@ as $$
     );
 $$;
 
-drop function if exists public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[]);
+drop function if exists public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean);
 
 create or replace function public.save_organization_setup(
   setup_organization_id uuid,
@@ -573,7 +581,14 @@ create or replace function public.save_organization_setup(
   setup_bank_name text,
   setup_bank_account_name text,
   setup_bank_account_number text,
-  setup_bank_payment_notes text
+  setup_bank_payment_notes text,
+  setup_email_provider text,
+  setup_smtp_host text,
+  setup_smtp_port integer,
+  setup_smtp_user text,
+  setup_smtp_password text,
+  setup_smtp_from text,
+  setup_smtp_secure boolean
 )
 returns uuid
 language plpgsql
@@ -595,6 +610,24 @@ begin
   if setup_currency not in ('NGN', 'USD') then raise exception 'Currency must be NGN or USD.'; end if;
   if setup_target_period not in ('monthly', 'quarterly', 'annual') then raise exception 'Invalid target period.'; end if;
   if setup_team_type not in ('field', 'inside', 'agency') then raise exception 'Invalid team type.'; end if;
+  if setup_email_provider not in ('resend', 'smtp') then raise exception 'Email provider must be resend or smtp.'; end if;
+  if setup_email_provider = 'smtp' then
+    if setup_smtp_host is null or trim(setup_smtp_host) = '' then
+      raise exception 'SMTP host is required when using custom SMTP.';
+    end if;
+    if setup_smtp_port is null or setup_smtp_port <= 0 or setup_smtp_port > 65535 then
+      raise exception 'SMTP port must be between 1 and 65535.';
+    end if;
+    if setup_smtp_user is null or trim(setup_smtp_user) = '' then
+      raise exception 'SMTP username is required when using custom SMTP.';
+    end if;
+    if setup_smtp_password is null or trim(setup_smtp_password) = '' then
+      raise exception 'SMTP password is required when using custom SMTP.';
+    end if;
+    if setup_smtp_from is null or trim(setup_smtp_from) = '' then
+      raise exception 'SMTP from address is required when using custom SMTP.';
+    end if;
+  end if;
   if nullif(trim(coalesce(setup_bank_account_number, '')), '') is not null
     and trim(setup_bank_account_number) !~ '^[0-9]{10}$' then
     raise exception 'Bank account number must contain exactly 10 digits.';
@@ -626,6 +659,7 @@ begin
       id, name, slug, tag, industry, country, expected_sub_users, revenue_target, currency,
       target_period, expected_transactions_per_month, average_deal_size, team_type,
       enabled_features, bank_name, bank_account_name, bank_account_number, bank_payment_notes,
+      email_provider, smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_secure,
       onboarding_completed, created_by
     ) values (
       saved_organization_id, trim(setup_name), organization_slug, setup_tag,
@@ -634,7 +668,9 @@ begin
       setup_expected_transactions_per_month, setup_average_deal_size, setup_team_type,
       coalesce(setup_enabled_features, '{}'), nullif(trim(setup_bank_name), ''),
       nullif(trim(setup_bank_account_name), ''), nullif(trim(setup_bank_account_number), ''),
-      nullif(trim(setup_bank_payment_notes), ''), true, auth.uid()
+      nullif(trim(setup_bank_payment_notes), ''),
+      setup_email_provider, setup_smtp_host, setup_smtp_port, setup_smtp_user, setup_smtp_password, setup_smtp_from, setup_smtp_secure,
+      true, auth.uid()
     );
 
     insert into public.organization_members (organization_id, user_id, role, status)
@@ -661,6 +697,13 @@ begin
         bank_account_name = nullif(trim(setup_bank_account_name), ''),
         bank_account_number = nullif(trim(setup_bank_account_number), ''),
         bank_payment_notes = nullif(trim(setup_bank_payment_notes), ''),
+        email_provider = setup_email_provider,
+        smtp_host = nullif(trim(setup_smtp_host), ''),
+        smtp_port = setup_smtp_port,
+        smtp_user = nullif(trim(setup_smtp_user), ''),
+        smtp_password = nullif(trim(setup_smtp_password), ''),
+        smtp_from = nullif(trim(setup_smtp_from), ''),
+        smtp_secure = setup_smtp_secure,
         onboarding_completed = true,
         updated_at = now()
     where id = setup_organization_id;
@@ -682,10 +725,10 @@ begin
 end;
 $$;
 
-revoke all on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text) from public, anon;
+revoke all on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean) from public, anon;
 revoke all on function public.is_organization_tag_available(text, uuid) from public, anon;
 grant execute on function public.is_organization_tag_available(text, uuid) to authenticated;
-grant execute on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text) to authenticated;
+grant execute on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean) to authenticated;
 
 create or replace function public.update_organization_fx_rate(
   target_organization_id uuid,
@@ -1154,7 +1197,7 @@ create table if not exists public.invitations (
   token_hash text not null unique,
   status text not null default 'pending'
     check (status in ('pending', 'accepted', 'revoked', 'expired')),
-  expires_at timestamptz not null default (now() + interval '7 days'),
+  expires_at timestamptz not null default (now() + interval '3 hours'),
   invited_by uuid references auth.users(id) on delete set null,
   accepted_by uuid references auth.users(id) on delete set null,
   accepted_at timestamptz,
@@ -1820,136 +1863,136 @@ begin
   if new_owner_id = v_opportunity.owner_id then
     return v_opportunity.id;
   end if;
-
+
   if not exists (
-    select 1 from public.organization_members
-    where organization_id = v_opportunity.organization_id
-      and user_id = new_owner_id
-      and status = 'active'
-  ) then
-    raise exception 'The new owner must be an active member of the organization.';
-  end if;
-
-  update public.opportunities
-  set owner_id = new_owner_id,
-      owner = coalesce(
-        (select coalesce(nullif(btrim(full_name), ''), 'Team member') from public.profiles where id = new_owner_id),
-        'Team member'
-      ),
-      updated_at = now()
-  where id = v_opportunity.id;
-
-  insert into public.opportunity_history
-    (organization_id, opportunity_id, old_owner_id, new_owner_id, actor_id)
-  values
-    (v_opportunity.organization_id, v_opportunity.id, v_opportunity.owner_id, new_owner_id, caller_id);
-
-  perform public.notify_reassignment(
-    v_opportunity.id, v_opportunity.organization_id, v_opportunity.owner_id, new_owner_id, caller_id
-  );
-
-  insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)
-  values (
-    v_opportunity.organization_id,
-    caller_id,
-    'opportunity.reassigned',
-    'opportunity',
-    v_opportunity.id,
-    jsonb_build_object('from_owner', v_opportunity.owner_id, 'to_owner', new_owner_id)
-  );
-
-  return v_opportunity.id;
-end;
-$$;
-
-revoke all on function public.reassign_opportunity(uuid, uuid) from public, anon;
-grant execute on function public.reassign_opportunity(uuid, uuid) to authenticated;
-
--- Bulk reassignment (owner only): moves every open opportunity from one
--- member to another. Closed deals keep their owner — history must reflect
--- who actually closed them. Returns the number of deals moved.
-create or replace function public.bulk_reassign(
-  from_user_id uuid,
-  to_user_id uuid
-)
-returns integer
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  caller_id uuid := auth.uid();
-  v_organization_id uuid;
-  v_moved integer := 0;
-  v_deal record;
-begin
-  if caller_id is null then
-    raise exception 'Not authenticated.';
-  end if;
-  if from_user_id = to_user_id then
-    raise exception 'Source and target owner must be different members.';
-  end if;
-
-  select organization_id into v_organization_id
-  from public.organization_members
-  where user_id = from_user_id and status = 'active'
-  limit 1;
-
-  if v_organization_id is null
-    or not public.is_organization_owner(v_organization_id) then
-    raise exception 'Only an organization owner can reassign opportunities.';
-  end if;
-
-  if not exists (
-    select 1 from public.organization_members
-    where organization_id = v_organization_id
-      and user_id = to_user_id
-      and status = 'active'
-  ) then
-    raise exception 'The new owner must be an active member of the organization.';
-  end if;
-
-  for v_deal in
-    select id, owner_id
-    from public.opportunities
-    where organization_id = v_organization_id
-      and owner_id = from_user_id
-      and stage not in ('Closed Won', 'Closed Lost')
-    for update
-  loop
-    update public.opportunities
-    set owner_id = to_user_id,
-        owner = coalesce(
-          (select coalesce(nullif(btrim(full_name), ''), 'Team member') from public.profiles where id = to_user_id),
-          'Team member'
-        ),
-        updated_at = now()
-    where id = v_deal.id;
-
-    insert into public.opportunity_history
-      (organization_id, opportunity_id, old_owner_id, new_owner_id, actor_id)
-    values
-      (v_organization_id, v_deal.id, v_deal.owner_id, to_user_id, caller_id);
-
-    perform public.notify_reassignment(
-      v_deal.id, v_organization_id, v_deal.owner_id, to_user_id, caller_id
-    );
-
-    v_moved := v_moved + 1;
-  end loop;
-
-  insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)
-  values (
-    v_organization_id,
-    caller_id,
-    'opportunity.bulk_reassigned',
-    'organization_member',
-    from_user_id,
-    jsonb_build_object('to_owner', to_user_id, 'moved', v_moved)
-  );
-
-  return v_moved;
-end;
+    select 1 from public.organization_members
+    where organization_id = v_opportunity.organization_id
+      and user_id = new_owner_id
+      and status = 'active'
+  ) then
+    raise exception 'The new owner must be an active member of the organization.';
+  end if;
+
+  update public.opportunities
+  set owner_id = new_owner_id,
+      owner = coalesce(
+        (select coalesce(nullif(btrim(full_name), ''), 'Team member') from public.profiles where id = new_owner_id),
+        'Team member'
+      ),
+      updated_at = now()
+  where id = v_opportunity.id;
+
+  insert into public.opportunity_history
+    (organization_id, opportunity_id, old_owner_id, new_owner_id, actor_id)
+  values
+    (v_opportunity.organization_id, v_opportunity.id, v_opportunity.owner_id, new_owner_id, caller_id);
+
+  perform public.notify_reassignment(
+    v_opportunity.id, v_opportunity.organization_id, v_opportunity.owner_id, new_owner_id, caller_id
+  );
+
+  insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)
+  values (
+    v_opportunity.organization_id,
+    caller_id,
+    'opportunity.reassigned',
+    'opportunity',
+    v_opportunity.id,
+    jsonb_build_object('from_owner', v_opportunity.owner_id, 'to_owner', new_owner_id)
+  );
+
+  return v_opportunity.id;
+end;
+$$;
+
+revoke all on function public.reassign_opportunity(uuid, uuid) from public, anon;
+grant execute on function public.reassign_opportunity(uuid, uuid) to authenticated;
+
+-- Bulk reassignment (owner only): moves every open opportunity from one
+-- member to another. Closed deals keep their owner — history must reflect
+-- who actually closed them. Returns the number of deals moved.
+create or replace function public.bulk_reassign(
+  from_user_id uuid,
+  to_user_id uuid
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  caller_id uuid := auth.uid();
+  v_organization_id uuid;
+  v_moved integer := 0;
+  v_deal record;
+begin
+  if caller_id is null then
+    raise exception 'Not authenticated.';
+  end if;
+  if from_user_id = to_user_id then
+    raise exception 'Source and target owner must be different members.';
+  end if;
+
+  select organization_id into v_organization_id
+  from public.organization_members
+  where user_id = from_user_id and status = 'active'
+  limit 1;
+
+  if v_organization_id is null
+    or not public.is_organization_owner(v_organization_id) then
+    raise exception 'Only an organization owner can reassign opportunities.';
+  end if;
+
+  if not exists (
+    select 1 from public.organization_members
+    where organization_id = v_organization_id
+      and user_id = to_user_id
+      and status = 'active'
+  ) then
+    raise exception 'The new owner must be an active member of the organization.';
+  end if;
+
+  for v_deal in
+    select id, owner_id
+    from public.opportunities
+    where organization_id = v_organization_id
+      and owner_id = from_user_id
+      and stage not in ('Closed Won', 'Closed Lost')
+    for update
+  loop
+    update public.opportunities
+    set owner_id = to_user_id,
+        owner = coalesce(
+          (select coalesce(nullif(btrim(full_name), ''), 'Team member') from public.profiles where id = to_user_id),
+          'Team member'
+        ),
+        updated_at = now()
+    where id = v_deal.id;
+
+    insert into public.opportunity_history
+      (organization_id, opportunity_id, old_owner_id, new_owner_id, actor_id)
+    values
+      (v_organization_id, v_deal.id, v_deal.owner_id, to_user_id, caller_id);
+
+    perform public.notify_reassignment(
+      v_deal.id, v_organization_id, v_deal.owner_id, to_user_id, caller_id
+    );
+
+    v_moved := v_moved + 1;
+  end loop;
+
+  insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)
+  values (
+    v_organization_id,
+    caller_id,
+    'opportunity.bulk_reassigned',
+    'organization_member',
+    from_user_id,
+    jsonb_build_object('to_owner', to_user_id, 'moved', v_moved)
+  );
+
+  return v_moved;
+end;
 $$;revoke all on function public.bulk_reassign(uuid, uuid) from public, anon;
 grant execute on function public.bulk_reassign(uuid, uuid) to authenticated;
 
