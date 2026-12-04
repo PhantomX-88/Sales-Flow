@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
-import type { OrganizationBankDetails, OrganizationFxSettings, OrganizationEmailConfig } from "@/lib/types";
+import type { OrganizationBankDetails, OrganizationFxSettings } from "@/lib/types";
 
 interface AuthContextValue {
   isAuthenticated: boolean;
@@ -28,7 +28,7 @@ interface AuthContextValue {
   signOut: () => void;
 }
 
-export interface OrganizationSetupDetails extends OrganizationBankDetails, OrganizationEmailConfig {
+export interface OrganizationSetupDetails extends OrganizationBankDetails {
   name: string;
   tag: string;
   industry: string;
@@ -89,39 +89,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { data: org, error: organizationError } = await supabase
         .from("organizations")
-        .select("id, name, tag, industry, country, expected_sub_users, revenue_target, currency, target_period, expected_transactions_per_month, average_deal_size, team_type, enabled_features, onboarding_completed, bank_name, bank_account_name, bank_account_number, bank_payment_notes, email_provider, smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_secure, usd_ngn_exchange_rate, fx_rate_updated_at")
+        .select("id, name, currency")
         .eq("id", resolvedOrganizationId)
         .single();
-      if (organizationError) return { organizationId: null, error: organizationError.message };
+      if (organizationError || !org) {
+        console.error("[auth] Could not load optional organization profile fields.", organizationError?.message ?? "No organization row.");
+        setOrganization({
+          id: resolvedOrganizationId,
+          name: "",
+          tag: "",
+          industry: "",
+          country: "",
+          expectedSubUsers: 1,
+          revenueTarget: 0,
+          currency: "NGN",
+          targetPeriod: "quarterly",
+          expectedTransactionsPerMonth: 0,
+          averageDealSize: 0,
+          teamType: "inside",
+          enabledFeatures: [],
+          bankName: "",
+          bankAccountName: "",
+          bankAccountNumber: "",
+          bankPaymentNotes: "",
+          usdNgnExchangeRate: 1650,
+          fxRateUpdatedAt: "",
+          onboardingCompleted: true,
+        });
+        return { organizationId: resolvedOrganizationId, error: null };
+      }
+
+      const { data: details, error: detailsError } = await supabase
+        .from("organizations")
+        .select("tag, industry, country, expected_sub_users, revenue_target, target_period, expected_transactions_per_month, average_deal_size, team_type, enabled_features, bank_name, bank_account_name, bank_account_number, bank_payment_notes, usd_ngn_exchange_rate, fx_rate_updated_at")
+        .eq("id", resolvedOrganizationId)
+        .maybeSingle();
+      if (detailsError) {
+        console.error("[auth] Could not load optional organization settings.", detailsError.message);
+      }
 
       setOrganization({
         id: String(org.id),
         name: String(org.name ?? ""),
-        tag: String(org.tag ?? ""),
-        industry: String(org.industry ?? ""),
-        country: String(org.country ?? ""),
-        expectedSubUsers: Number(org.expected_sub_users ?? 1),
-        revenueTarget: Number(org.revenue_target ?? 0),
+        tag: String(details?.tag ?? ""),
+        industry: String(details?.industry ?? ""),
+        country: String(details?.country ?? ""),
+        expectedSubUsers: Number(details?.expected_sub_users ?? 1),
+        revenueTarget: Number(details?.revenue_target ?? 0),
         currency: org.currency === "NGN" ? "NGN" : "USD",
-        targetPeriod: org.target_period === "monthly" || org.target_period === "annual" ? org.target_period : "quarterly",
-        expectedTransactionsPerMonth: Number(org.expected_transactions_per_month ?? 0),
-        averageDealSize: Number(org.average_deal_size ?? 0),
-        teamType: org.team_type === "field" || org.team_type === "agency" ? org.team_type : "inside",
-        enabledFeatures: Array.isArray(org.enabled_features) ? org.enabled_features.map(String) : [],
-        bankName: String(org.bank_name ?? ""),
-        bankAccountName: String(org.bank_account_name ?? ""),
-        bankAccountNumber: String(org.bank_account_number ?? ""),
-        bankPaymentNotes: String(org.bank_payment_notes ?? ""),
-        emailProvider: org.email_provider === "smtp" ? "smtp" : "resend",
-        smtpHost: String(org.smtp_host ?? ""),
-        smtpPort: Number(org.smtp_port ?? 587),
-        smtpUser: String(org.smtp_user ?? ""),
-        smtpPassword: String(org.smtp_password ?? ""),
-        smtpFrom: String(org.smtp_from ?? ""),
-        smtpSecure: org.smtp_secure ?? true,
-        usdNgnExchangeRate: Number(org.usd_ngn_exchange_rate ?? 1650),
-        fxRateUpdatedAt: String(org.fx_rate_updated_at ?? ""),
-        onboardingCompleted: Boolean(org.onboarding_completed),
+        targetPeriod: details?.target_period === "monthly" || details?.target_period === "annual" ? details.target_period : "quarterly",
+        expectedTransactionsPerMonth: Number(details?.expected_transactions_per_month ?? 0),
+        averageDealSize: Number(details?.average_deal_size ?? 0),
+        teamType: details?.team_type === "field" || details?.team_type === "agency" ? details.team_type : "inside",
+        enabledFeatures: Array.isArray(details?.enabled_features) ? details.enabled_features.map(String) : [],
+        bankName: String(details?.bank_name ?? ""),
+        bankAccountName: String(details?.bank_account_name ?? ""),
+        bankAccountNumber: String(details?.bank_account_number ?? ""),
+        bankPaymentNotes: String(details?.bank_payment_notes ?? ""),
+        usdNgnExchangeRate: Number(details?.usd_ngn_exchange_rate ?? 1650),
+        fxRateUpdatedAt: String(details?.fx_rate_updated_at ?? ""),
+        onboardingCompleted: true,
       });
       return { organizationId: resolvedOrganizationId, error: null };
     } catch (error) {
@@ -292,13 +319,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setup_bank_account_name: details.bankAccountName,
       setup_bank_account_number: details.bankAccountNumber,
       setup_bank_payment_notes: details.bankPaymentNotes,
-      setup_email_provider: details.emailProvider,
-      setup_smtp_host: details.smtpHost,
-      setup_smtp_port: details.smtpPort,
-      setup_smtp_user: details.smtpUser,
-      setup_smtp_password: details.smtpPassword,
-      setup_smtp_from: details.smtpFrom,
-      setup_smtp_secure: details.smtpSecure,
+      setup_email_provider: "resend",
+      setup_smtp_host: null,
+      setup_smtp_port: null,
+      setup_smtp_user: null,
+      setup_smtp_password: null,
+      setup_smtp_from: null,
+      setup_smtp_secure: true,
     });
     if (error || !data) return { organizationId: null, error: error?.message ?? "Organization setup did not return an ID." };
 

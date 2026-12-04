@@ -14,21 +14,13 @@ export function getBearerToken(request: Request): string | null {
   return header.slice(7).trim() || null;
 }
 
-/**
- * GLOBAL RULE: every service-role route first verifies the caller is an
- * ACTIVE owner of the target organization.
- *
- * The caller's Supabase access token (Bearer) is validated against Supabase
- * Auth, then the membership is checked with the service-role client so the
- * answer cannot be tampered with from the client.
- */
-export async function requireActiveOwner(
+async function requireMembership(
   request: Request,
   organizationId: unknown,
+  ownerOnly: boolean,
 ): Promise<{ owner: OwnerContext; admin: SupabaseClient } | { response: Response }> {
   const token = getBearerToken(request);
   if (!token) return { response: jsonError("Sign in to continue.", 401) };
-
   if (!isUuid(organizationId)) {
     return { response: jsonError("A valid organization id is required.", 400) };
   }
@@ -55,8 +47,16 @@ export async function requireActiveOwner(
   if (membershipError) {
     return { response: jsonError("Could not verify organization access.", 500) };
   }
-  if (!membership || membership.role !== "owner" || membership.status !== "active") {
-    return { response: jsonError("Only the organization owner can manage the team.", 403) };
+  if (!membership || membership.status !== "active") {
+    return {
+      response: jsonError(
+        ownerOnly ? "Only an active organization owner can manage these settings." : "You do not have access to this organization.",
+        403,
+      ),
+    };
+  }
+  if (ownerOnly && membership.role !== "owner") {
+    return { response: jsonError("Only an active organization owner can manage these settings.", 403) };
   }
 
   return {
@@ -66,4 +66,14 @@ export async function requireActiveOwner(
     },
     admin,
   };
+}
+
+/** Verify the caller is an active owner of the target organization. */
+export function requireActiveOwner(request: Request, organizationId: unknown) {
+  return requireMembership(request, organizationId, true);
+}
+
+/** Verify the caller is an active member of the target organization. */
+export function requireActiveMember(request: Request, organizationId: unknown) {
+  return requireMembership(request, organizationId, false);
 }

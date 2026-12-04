@@ -1,6 +1,6 @@
 import { jsonError } from "@/lib/server/http";
 import { requireActiveOwner } from "@/lib/server/auth";
-import { resolveSiteUrl, sendInvitationEmail, type EmailConfig } from "@/lib/server/mailer";
+import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
       await Promise.all([
         admin
           .from("organizations")
-          .select("name, tag, email_provider, smtp_host, smtp_port, smtp_user, smtp_password, smtp_from, smtp_secure")
+          .select("name, tag")
           .eq("id", organizationId)
           .maybeSingle(),
         admin.from("profiles").select("full_name").eq("id", owner.userId).maybeSingle(),
@@ -107,17 +107,6 @@ export async function POST(request: Request) {
       return jsonError("Could not load organization details for the invitation.", 500);
     }
     if (!organization) return jsonError("Organization not found.", 404);
-
-    // Build email config from organization settings
-    const emailConfig: EmailConfig = {
-      provider: organization.email_provider === "smtp" ? "smtp" : "resend",
-      smtpHost: organization.smtp_host ?? undefined,
-      smtpPort: organization.smtp_port ?? undefined,
-      smtpUser: organization.smtp_user ?? undefined,
-      smtpPassword: organization.smtp_password ?? undefined,
-      smtpFrom: organization.smtp_from ?? undefined,
-      smtpSecure: organization.smtp_secure ?? true,
-    };
 
     // Role is hardcoded to sales_rep — it never comes from the client.
     const rawToken = generateInviteToken();
@@ -155,7 +144,6 @@ export async function POST(request: Request) {
         acceptUrl,
         expiresAt: invitation.expires_at,
       },
-      emailConfig,
     );
 
     const { error: auditError } = await admin.from("audit_log").insert({

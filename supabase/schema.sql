@@ -119,6 +119,7 @@ create table if not exists public.organizations (
   smtp_password text,
   smtp_from text,
   smtp_secure boolean not null default true,
+  email_settings jsonb not null default '{}'::jsonb,
   usd_ngn_exchange_rate numeric not null default 1650.00,
   fx_rate_updated_at date not null default current_date,
   onboarding_completed boolean not null default false,
@@ -126,6 +127,28 @@ create table if not exists public.organizations (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.organizations
+  add column if not exists email_settings jsonb not null default '{}'::jsonb,
+  add column if not exists smtp_password text;
+
+create or replace function public.clear_legacy_smtp_password()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  new.smtp_password := null;
+  return new;
+end;
+$$;
+
+revoke all on function public.clear_legacy_smtp_password() from public, anon, authenticated;
+
+drop trigger if exists organizations_clear_legacy_smtp_password on public.organizations;
+create trigger organizations_clear_legacy_smtp_password
+before insert or update on public.organizations
+for each row execute function public.clear_legacy_smtp_password();
 
 create table if not exists public.invoice_sequences (
   organization_id uuid not null references public.organizations(id) on delete cascade,
@@ -563,6 +586,7 @@ as $$
 $$;
 
 drop function if exists public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean);
+drop function if exists public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, integer, text, text, text, boolean);
 
 create or replace function public.save_organization_setup(
   setup_organization_id uuid,
@@ -725,10 +749,10 @@ begin
 end;
 $$;
 
-revoke all on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean) from public, anon;
+revoke all on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, integer, text, text, text, boolean) from public, anon;
 revoke all on function public.is_organization_tag_available(text, uuid) from public, anon;
 grant execute on function public.is_organization_tag_available(text, uuid) to authenticated;
-grant execute on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, text, boolean) to authenticated;
+grant execute on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, integer, text, text, text, boolean) to authenticated;
 
 create or replace function public.update_organization_fx_rate(
   target_organization_id uuid,
@@ -1610,6 +1634,12 @@ create trigger organization_members_last_owner_guard
 -- Activities: optional next step + due date drive reminders.
 alter table public.activities add column if not exists next_step text;
 alter table public.activities add column if not exists due_date date;
+
+-- The ownership helper below filters soft-deleted opportunities, so the
+-- marker must exist before that function is created. Phase 5 adds the
+-- remaining deletion fields and index.
+alter table public.opportunities
+  add column if not exists deleted_at timestamptz;
 
 -- Helper for activity policies: does the caller own this opportunity
 -- inside this organization (with active membership)? SECURITY DEFINER so
@@ -2584,6 +2614,7 @@ create table if not exists public.accounts (
   industry text,
   notes text,
   created_by uuid references auth.users(id) on delete set null,
+  last_contacted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -2652,6 +2683,7 @@ create table if not exists public.contacts (
   phone text,
   notes text,
   created_by uuid references auth.users(id) on delete set null,
+  last_contacted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -2746,6 +2778,22 @@ create unique index if not exists contacts_org_id_uidx
   on public.contacts (organization_id, id);
 -- No unique constraint on contact names/emails: two people can share a
 -- name; duplicates are surfaced as UI warnings only, never auto-merged.
+
+alter table public.accounts
+  add column if not exists last_contacted_at timestamptz;
+alter table public.contacts
+  add column if not exists last_contacted_at timestamptz;
+alter table public.activities
+  add column if not exists account_id uuid references public.accounts(id) on delete set null,
+  add column if not exists contact_id uuid references public.contacts(id) on delete set null,
+  add column if not exists metadata jsonb not null default '{}'::jsonb;
+
+create index if not exists activities_org_account_created_idx
+  on public.activities (organization_id, account_id, created_at desc)
+  where account_id is not null;
+create index if not exists activities_org_contact_created_idx
+  on public.activities (organization_id, contact_id, created_at desc)
+  where contact_id is not null;
 
 alter table public.opportunities
   add column if not exists account_id uuid,

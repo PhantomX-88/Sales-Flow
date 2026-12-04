@@ -266,7 +266,7 @@ Read-only access to permitted information.
 
 The authenticated application uses `organizations` and `organization_members` as its tenant boundary. Existing workspaces are migrated to organizations by preserving their IDs where possible; opportunity and activity records receive the mapped `organization_id`. Existing workspace creators become active owners, and legacy `member` memberships map to `sales_rep`.
 
-Organization setup collects the company name, country, and currency; setting a revenue target is optional. Owners can edit the setup and target in Settings. This keeps initial workspace creation focused on the information needed to get started.
+One-step onboarding collects only the company name and workspace currency (NGN by default). Company tag, country, bank/invoicing details, email configuration, and revenue targets can be changed later in Settings. Existing organization members go directly to the dashboard regardless of optional settings.
 
 The onboarding and Settings writes use the `save_organization_setup` security-definer RPC. Organization setup changes are recorded in `audit_log`. Organization RLS is active, and CRM access is scoped by organization membership and sales-rep ownership policies.
 
@@ -284,6 +284,10 @@ Implemented in the application:
 * Organization-scoped accounts and contacts link to opportunities while retaining the legacy company/contact text fields.
 
 Database prerequisite: apply `supabase/patch-03-accounts-contacts.sql` after `supabase/schema.sql` to add the accounts/contacts tables, organization-safe relationships, and legacy-data backfill. The patch is additive and is not applied automatically. Run the SQL regression checks in `supabase/tests/phase6-tests.sql` after applying it.
+
+## Outbound email
+
+Team invitations always use the platform `RESEND_API_KEY` / `RESEND_FROM`. Direct customer and deal emails use the organization's Custom SMTP or Custom Resend configuration in Settings → Email. Run `supabase/schema.sql`, then `supabase/patch-03-accounts-contacts.sql`, then `supabase/patch-08-email-outbound.sql` in the Supabase SQL Editor. If patch 08 reports missing prerequisites, run the first two in that order before retrying it. Set `EMAIL_CONFIG_ENCRYPTION_KEY` to a server-only secret of at least 32 characters in every deployment environment; it encrypts saved SMTP passwords and organization Resend keys. The patch clears legacy plaintext SMTP passwords, which must be re-entered in Settings.
 
 ## Invoice, payment, and churn workflows
 
@@ -326,6 +330,10 @@ The reporting-period tabs on revenue charts select the chart's date range; the f
 | `POST /api/team/resend` | Rotate token, extend expiry by 3 hours, re-email (max 3 resends) |
 | `POST /api/team/revoke` | Kill a pending invitation immediately |
 | `GET /api/invite/lookup?token=` | Public token validation for the `/accept-invite` screen |
+| `GET/PUT /api/organization/email` | Owner-only outbound provider configuration; returns no secret values |
+| `POST /api/organization/email/test` | Send a live test email through the saved organization provider |
+| `GET /api/email/status` | Check whether the organization can send direct email |
+| `POST /api/email/send` | Send a direct customer/deal email and record workspace activity |
 
 ## Environment variables
 
@@ -337,11 +345,12 @@ The reporting-period tabs on revenue charts select the chart's date range; the f
 | `SITE_URL` | server | base URL for invitation links (e.g. `https://sales-flow-ruby.vercel.app`) |
 | `RESEND_API_KEY` | server | invitation email delivery (optional in local dev — the accept link is returned in the API response instead) |
 | `RESEND_FROM` | server (optional) | sender identity; defaults to `SalesFlow <onboarding@resend.dev>` (Resend test sender — configure a real verified domain for production) |
+| `EMAIL_CONFIG_ENCRYPTION_KEY` | **server only** | at least 32 characters; encrypts organization SMTP passwords and Resend API keys at rest |
 
 ## Manual setup checklist
 
-1. **Email deliverability**: Resend (or SMTP) with a verified sending domain and healthy DNS — SPF, DKIM and DMARC — so invitations land in Gmail, Yahoo and corporate inboxes instead of spam.
-2. **Env vars** on Vercel *and* locally in `.env.local`: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` (or SMTP equivalent), `SITE_URL`, `RESEND_FROM`.
+1. **Email deliverability**: Configure the platform Resend sender for invitations. Organizations configure their own verified Resend sender or SMTP server in Settings → Email for customer messages.
+2. **Env vars** on Vercel *and* locally in `.env.local`: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_CONFIG_ENCRYPTION_KEY`, `SITE_URL`, and `RESEND_FROM`.
 3. **Supabase Auth → URL Configuration**: add `http://localhost:3000/accept-invite` and `https://your-domain/accept-invite` as redirect URLs so email confirmation returns users to the invitation with the same token.
 4. **Scheduled cleanup**: set `CRON_SECRET` in Vercel. The schedule in `vercel.json` calls `/api/cron/cleanup` nightly at 02:00 UTC to expire stale invitations and purge expired soft deletes. On other hosting, schedule both cleanup RPCs directly.
 5. **Run the tests**: `supabase/tests/phase2-tests.sql` in the SQL Editor (expect `ALL PHASE 2 TESTS PASSED`). Run the invitation API suite against a fixed local server with `SALESFLOW_BASE_URL=http://127.0.0.1:3000 npm run test:api`; set `TEST_OWNER_TOKEN` and `TEST_ORG_ID` to enable the state-changing invitation flows. Remote testing requires `ALLOW_REMOTE_API_TESTS=1` and must target a non-production QA project.

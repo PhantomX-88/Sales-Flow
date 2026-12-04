@@ -1,21 +1,15 @@
-"use client";
+import { DashboardRoute } from "@/components/dashboard/dashboard";
 
-import * as React from "react";
-import { useRouter } from "next/navigation";
-
-import { useAuth } from "@/components/auth/auth-provider";
-import { Dashboard } from "@/components/dashboard/dashboard";
-
-export default function DashboardRoute() {
-  const router = useRouter();
-  const { isAuthenticated, isReady, organizationId, organization } = useAuth();
-
-  React.useEffect(() => {
-    if (isReady && !isAuthenticated) router.replace("/");
-    if (isReady && isAuthenticated && (!organizationId || !organization?.onboardingCompleted)) router.replace("/onboarding");
-  }, [isAuthenticated, isReady, organization?.onboardingCompleted, organizationId, router]);
-
-  if (!isReady || !isAuthenticated || !organizationId || !organization?.onboardingCompleted) return null;
-
-  return <Dashboard />;
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; tab?: string }>;
+}) {
+  const params = await searchParams;
+  return (
+    <DashboardRoute
+      initialView={params.view === "settings" ? "settings" : undefined}
+      initialSettingsTab={params.tab === "email" ? "email" : undefined}
+    />
+  );
 }

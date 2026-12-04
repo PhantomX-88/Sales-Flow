@@ -112,6 +112,9 @@ export interface Activity {
   /** Raw ISO timestamp from `created_at`; drives real last-activity math. */
   createdAt?: string;
   opportunityId?: string;
+  accountId?: string;
+  contactId?: string;
+  metadata?: Record<string, unknown>;
   /** Optional next step logged with the activity (drives reminders). */
   nextStep?: string;
   /** Optional due date (YYYY-MM-DD) for the next step. */
@@ -143,16 +146,6 @@ export interface OrganizationBankDetails {
   bankAccountName: string;
   bankAccountNumber: string;
   bankPaymentNotes: string;
-}
-
-export interface OrganizationEmailConfig {
-  emailProvider: "resend" | "smtp";
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUser?: string;
-  smtpPassword?: string;
-  smtpFrom?: string;
-  smtpSecure?: boolean;
 }
 
 export interface OrganizationFxSettings {
@@ -412,6 +405,7 @@ export interface AccountRecord {
   notes?: string;
   createdAt: string;
   updatedAt?: string;
+  lastContactedAt?: string;
 }
 
 export interface ContactRecord {
@@ -425,4 +419,5 @@ export interface ContactRecord {
   notes?: string;
   createdAt: string;
   updatedAt?: string;
+  lastContactedAt?: string;
 }

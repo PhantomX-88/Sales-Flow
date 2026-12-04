@@ -20,6 +20,6 @@ alter table public.organizations
 -- Update the save_organization_setup function signature to include email config
 -- This is handled in schema.sql - run schema.sql after this patch to get the updated function
 
--- Note: SMTP password is stored in plaintext in the database.
--- In production, consider using a secret manager or encrypted column.
--- For now, access is restricted to organization owners only via RLS.
+-- Legacy fields are retained for schema compatibility. Apply
+-- patch-08-email-outbound.sql to clear the old plaintext password and store
+-- new organization credentials encrypted in email_settings.

@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { AccountsView } from "@/components/dashboard/accounts-view";
 import { ActivitiesView } from "@/components/dashboard/activities-view";
 import { ApprovalsView } from "@/components/dashboard/approvals-view";
@@ -22,7 +24,7 @@ import { Topbar } from "@/components/dashboard/topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-function ViewRouter() {
+function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: "profile" | "email" }) {
   const { view } = usePipeline();
 
   switch (view) {
@@ -43,14 +45,20 @@ function ViewRouter() {
     case "churn":
       return <ChurnView />;
     case "settings":
-      return <SettingsView />;
+      return <SettingsView initialTab={initialSettingsTab} />;
     case "overview":
     default:
       return <OverviewView />;
   }
 }
 
-function DashboardShell() {
+function DashboardShell({
+  initialView,
+  initialSettingsTab,
+}: {
+  initialView?: "overview" | "settings";
+  initialSettingsTab?: "profile" | "email";
+}) {
   const {
     view,
     setView,
@@ -67,6 +75,10 @@ function DashboardShell() {
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [view]);
+
+  React.useEffect(() => {
+    if (initialView) setView(initialView);
+  }, [initialView, setView]);
 
   React.useEffect(() => {
     setMobileNavOpen(false);
@@ -104,7 +116,7 @@ function DashboardShell() {
           id="dashboard-main"
           className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8"
         >
-          <ViewRouter />
+          <ViewRouter initialSettingsTab={initialSettingsTab} />
         </main>
       </div>
 
@@ -124,12 +136,37 @@ function DashboardShell() {
   );
 }
 
-export function Dashboard() {
+export function Dashboard({
+  initialView,
+  initialSettingsTab,
+}: {
+  initialView?: "overview" | "settings";
+  initialSettingsTab?: "profile" | "email";
+} = {}) {
   return (
     <TooltipProvider delayDuration={200} skipDelayDuration={300}>
       <PipelineProvider>
-        <DashboardShell />
+        <DashboardShell initialView={initialView} initialSettingsTab={initialSettingsTab} />
       </PipelineProvider>
     </TooltipProvider>
   );
+}
+
+export function DashboardRoute({
+  initialView,
+  initialSettingsTab,
+}: {
+  initialView?: "overview" | "settings";
+  initialSettingsTab?: "profile" | "email";
+}) {
+  const router = useRouter();
+  const { isAuthenticated, isReady, organizationId } = useAuth();
+
+  React.useEffect(() => {
+    if (isReady && !isAuthenticated) router.replace("/");
+    if (isReady && isAuthenticated && !organizationId) router.replace("/onboarding");
+  }, [isAuthenticated, isReady, organizationId, router]);
+
+  if (!isReady || !isAuthenticated || !organizationId) return null;
+  return <Dashboard initialView={initialView} initialSettingsTab={initialSettingsTab} />;
 }

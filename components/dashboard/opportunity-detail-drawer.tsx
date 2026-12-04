@@ -20,6 +20,7 @@ import {
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
+import { EmailComposerAction } from "@/components/dashboard/email-composer-action";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { StageBadge } from "@/components/dashboard/stage-badge";
 import { Button } from "@/components/ui/button";
@@ -42,8 +43,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { getSupabaseClient } from "@/lib/supabase";
-import { Textarea } from "@/components/ui/textarea";
 import { favoriteChangeEventName, readFavoriteIds, toggleFavoriteId } from "@/lib/favorites";
+import { Textarea } from "@/components/ui/textarea";
 import { STAGE_ORDER } from "@/lib/pipeline-config";
 import { DealLifecyclePanel } from "@/components/dashboard/deal-lifecycle-panel";
 import { WhatsAppActionDialog } from "@/components/dashboard/whatsapp-action-dialog";
@@ -101,7 +102,7 @@ export function OpportunityDetailDrawer() {
     logActivityIntent,
     clearLogActivityIntent,
   } = usePipeline();
-  const { membershipRole } = useAuth();
+  const { membershipRole, organizationId } = useAuth();
   // Sub-users have no delete policy in RLS — hide the action entirely.
   const canDelete = membershipRole === "owner";
 
@@ -111,12 +112,11 @@ export function OpportunityDetailDrawer() {
   const [activityNextStep, setActivityNextStep] = React.useState("");
   const [activityDueDate, setActivityDueDate] = React.useState("");
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  /* Phase 4: owner-only reassignment picker state. */
   const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
+  /* Phase 4: owner-only reassignment picker state. */
   const [teamMembers, setTeamMembers] = React.useState<{ userId: string; fullName: string }[]>([]);
   const [reassignTo, setReassignTo] = React.useState("");
 
-  /* "Log activity" from the Needs attention queue opens this drawer ready. */
   React.useEffect(() => {
     const refreshFavorites = () => setFavoriteIds(readFavoriteIds());
     refreshFavorites();
@@ -124,10 +124,11 @@ export function OpportunityDetailDrawer() {
     return () => window.removeEventListener(favoriteChangeEventName(), refreshFavorites);
   }, []);
 
+  /* "Log activity" from the Needs attention queue opens this drawer ready. */
   React.useEffect(() => {
     if (logActivityIntent && selectedOpportunity?.id === logActivityIntent) {
-      setLoggingActivity(true);
       setActivityType("call");
+      setLoggingActivity(true);
       clearLogActivityIntent();
     }
   }, [clearLogActivityIntent, logActivityIntent, selectedOpportunity?.id]);
@@ -187,7 +188,6 @@ export function OpportunityDetailDrawer() {
                       {opportunity.id} · {opportunity.contact}
                     </SheetDescription>
                   </div>
-                </div>
                   {opportunity ? (
                     <Button
                       type="button"
@@ -205,6 +205,7 @@ export function OpportunityDetailDrawer() {
                       />
                     </Button>
                   ) : null}
+                </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <span className="text-[22px] font-bold leading-none tracking-tight tabular">
@@ -260,6 +261,18 @@ export function OpportunityDetailDrawer() {
                       }
                       icon={Mail}
                     />
+                    {organizationId ? (
+                      <div className="flex items-end">
+                        <EmailComposerAction
+                          organizationId={organizationId}
+                          initialTo={opportunity.email ?? ""}
+                          initialSubject={`Following up on ${opportunity.company}`}
+                          opportunityId={opportunity.id}
+                          accountId={opportunity.accountId}
+                          contactId={opportunity.contactId}
+                        />
+                      </div>
+                    ) : null}
                     <DetailRow
                       label="Phone"
                       value={

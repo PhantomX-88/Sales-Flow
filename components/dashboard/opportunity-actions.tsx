@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { EmailComposerAction } from "@/components/dashboard/email-composer-action";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -46,7 +47,7 @@ export function OpportunityActions({ opportunity, align = "end" }: OpportunityAc
     deleteOpportunity,
     requestDeletion,
   } = usePipeline();
-  const { membershipRole, userId } = useAuth();
+  const { membershipRole, userId, organizationId } = useAuth();
   const isOwner = membershipRole === "owner";
 
   // Phase 5: owners soft-delete directly; sub-users can only request
@@ -64,6 +65,17 @@ export function OpportunityActions({ opportunity, align = "end" }: OpportunityAc
 
   return (
     <>
+      {organizationId ? (
+        <EmailComposerAction
+          organizationId={organizationId}
+          initialTo={opportunity.email ?? ""}
+          initialSubject={`Following up on ${opportunity.company}`}
+          opportunityId={opportunity.id}
+          accountId={opportunity.accountId}
+          contactId={opportunity.contactId}
+          compact
+        />
+      ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

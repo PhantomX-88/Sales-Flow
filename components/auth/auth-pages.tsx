@@ -62,15 +62,15 @@ function PasswordInput(props: React.ComponentProps<typeof Input>) {
 
 export function LoginPage() {
   const router = useRouter();
-  const { configurationError, isAuthenticated, isReady, signIn, organizationId, organization } = useAuth();
+  const { configurationError, isAuthenticated, isReady, signIn, organizationId } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (isReady && isAuthenticated) {
-      router.replace(organizationId && organization?.onboardingCompleted ? "/dashboard" : "/onboarding");
+      router.replace(organizationId ? "/dashboard" : "/onboarding");
     }
-  }, [isAuthenticated, isReady, organization?.onboardingCompleted, organizationId, router]);
+  }, [isAuthenticated, isReady, organizationId, router]);
 
   if (!isReady || isAuthenticated) return null;
 
@@ -265,10 +265,10 @@ export function OnboardingPage() {
 
   useEffect(() => {
     if (isReady && !isAuthenticated) router.replace("/signup");
-    if (isReady && organizationId && organization?.onboardingCompleted) router.replace("/dashboard");
-  }, [isAuthenticated, isReady, organization?.onboardingCompleted, organizationId, router]);
+    if (isReady && organizationId) router.replace("/dashboard");
+  }, [isAuthenticated, isReady, organizationId, router]);
 
-  if (!isReady || !isAuthenticated || (organizationId && organization?.onboardingCompleted)) return null;
+  if (!isReady || !isAuthenticated || organizationId) return null;
 
   return (
     <AuthShell>

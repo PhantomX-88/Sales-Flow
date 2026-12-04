@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { EmailComposerAction } from "@/components/dashboard/email-composer-action";
+import { useAuth } from "@/components/auth/auth-provider";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
@@ -197,6 +199,7 @@ function AccountCard({
   onEditContact: (contact: ContactRecord) => void;
 }) {
   const { openOpportunity, openActivityLog, openCreateDialog, setView, setSearchQuery, currency } = usePipeline();
+  const { organizationId } = useAuth();
   const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
   const summary = entry.summary;
   const health = HEALTH_META[summary?.health ?? "healthy"];
@@ -309,11 +312,27 @@ function AccountCard({
         )}
       </div>
 
-      {summary ? (
-        <div className="mt-3">
-          <Button type="button" variant="outline" size="sm" onClick={() => openActivityLog(summary.opportunityId)}>
-            <Phone className="h-3.5 w-3.5" /> Log call
-          </Button>
+      {organizationId ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <EmailComposerAction
+            organizationId={organizationId}
+            initialTo={entry.contacts.find((contact) => contact.email)?.email ?? ""}
+            initialSubject={`Following up with ${entry.name}`}
+            accountId={entry.record?.id}
+            contactId={entry.contacts.find((contact) => contact.email)?.id}
+            opportunityId={summary?.opportunityId}
+            label="Email customer"
+          />
+          {summary ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openActivityLog(summary.opportunityId)}
+            >
+              <Phone className="h-3.5 w-3.5" /> Log call
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <p className="mt-2 text-2xs text-muted-foreground">

@@ -16,6 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmailSettingsForm } from "@/components/dashboard/email-settings-form";
 import type { DashboardSettings } from "@/lib/types";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -58,10 +60,15 @@ function ToggleRow({
   );
 }
 
-export function SettingsView() {
-  const { organization, membershipRole } = useAuth();
+export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile" | "email" }) {
+  const { organization, organizationId, membershipRole } = useAuth();
   const { settings, updateSettings, exportCsv, openImportDialog, metadata, opportunities, forecast, isLoading, currency } =
     usePipeline();
+  const [activeTab, setActiveTab] = React.useState<"profile" | "email">(initialTab);
+
+  React.useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   return (
     <div className="space-y-6">
@@ -74,6 +81,12 @@ export function SettingsView() {
         </p>
       </div>
 
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "profile" | "email")}>
+        <TabsList aria-label="Organization settings sections">
+          <TabsTrigger value="profile">Workspace</TabsTrigger>
+          <TabsTrigger value="email">Email</TabsTrigger>
+        </TabsList>
+        <TabsContent value="profile">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card className="p-5">
           <h2 className="text-[15px] font-semibold tracking-tight">Pipeline defaults</h2>
@@ -216,7 +229,20 @@ export function SettingsView() {
           <OrganizationSetupForm mode="settings" initial={organization} />
         </Card>
       ) : null}
-
+        </TabsContent>
+        <TabsContent value="email">
+          {membershipRole === "owner" && organizationId ? (
+            <Card className="p-5">
+              <EmailSettingsForm organizationId={organizationId} />
+            </Card>
+          ) : (
+            <Card className="p-5">
+              <h2 className="text-[15px] font-semibold">Email configuration</h2>
+              <p className="mt-2 text-sm text-muted-foreground">An organization owner can configure outbound email for the workspace.</p>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -381,6 +381,11 @@ function fromActivityRow(row: Record<string, unknown>): Activity {
     time: row.created_at ? new Date(String(row.created_at)).toLocaleString() : "Just now",
     createdAt: row.created_at ? String(row.created_at) : undefined,
     opportunityId: row.opportunity_id ? String(row.opportunity_id) : undefined,
+    accountId: row.account_id ? String(row.account_id) : undefined,
+    contactId: row.contact_id ? String(row.contact_id) : undefined,
+    metadata: row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? row.metadata as Record<string, unknown>
+      : undefined,
     nextStep: row.next_step ? String(row.next_step) : undefined,
     dueDate: row.due_date ? String(row.due_date) : undefined,
   };
@@ -396,6 +401,7 @@ function fromAccountRow(row: Record<string, unknown>): AccountRecord {
     notes: row.notes ? String(row.notes) : undefined,
     createdAt: String(row.created_at ?? ""),
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    lastContactedAt: row.last_contacted_at ? String(row.last_contacted_at) : undefined,
   };
 }
 
@@ -411,6 +417,7 @@ function fromContactRow(row: Record<string, unknown>): ContactRecord {
     notes: row.notes ? String(row.notes) : undefined,
     createdAt: String(row.created_at ?? ""),
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    lastContactedAt: row.last_contacted_at ? String(row.last_contacted_at) : undefined,
   };
 }
 
@@ -580,6 +587,36 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
     };
   }, [displayName, isAuthenticated, isReady, organizationId, membershipRole, userId]);
+
+  React.useEffect(() => {
+    if (!organizationId) return;
+    const refreshEmailActivity = async () => {
+      const supabase = getSupabaseClient();
+      const [activityResult, accountResult, contactResult] = await Promise.all([
+        supabase.from("activities").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }),
+        supabase.from("accounts").select("*").eq("organization_id", organizationId).order("name"),
+        supabase.from("contacts").select("*").eq("organization_id", organizationId).order("full_name"),
+      ]);
+      if (activityResult.error || accountResult.error || contactResult.error) {
+        toast({ title: "Email was sent, but activity could not be refreshed.", description: "Reload the workspace to see the latest contact history.", variant: "destructive" });
+        return;
+      }
+      setActivities((activityResult.data ?? []).map((row) => fromActivityRow(row as Record<string, unknown>)));
+      setAccountRecords(((accountResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow));
+      setContactRecords(((contactResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow));
+    };
+    const handleEmailSent = (event: Event) => {
+      const opportunityId = (event as CustomEvent<{ opportunityId?: string }>).detail?.opportunityId;
+      if (opportunityId) {
+        setOpportunities((current) => current.map((opportunity) =>
+          opportunity.id === opportunityId ? { ...opportunity, lastActivity: "Just now" } : opportunity,
+        ));
+      }
+      void refreshEmailActivity();
+    };
+    window.addEventListener("salesflow:email-sent", handleEmailSent);
+    return () => window.removeEventListener("salesflow:email-sent", handleEmailSent);
+  }, [organizationId]);
 
   const setSearchQuery = React.useCallback((value: string) => {
     setSearchQueryState(value);
@@ -758,8 +795,11 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
         .insert({
           organization_id: organizationId,
           opportunity_id: activity.opportunityId ?? null,
+          account_id: activity.accountId ?? null,
+          contact_id: activity.contactId ?? null,
           type: activity.type,
           text: activity.text,
+          metadata: activity.metadata ?? {},
           next_step: activity.nextStep ?? null,
           due_date: activity.dueDate ?? null,
         })

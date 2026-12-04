@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
+import { EmailComposerAction } from "@/components/dashboard/email-composer-action";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -192,7 +193,7 @@ export function SidebarContent({ activeView, onNavigate, className }: SidebarCon
             }
           />
           <p className="mt-2 text-2xs text-muted-foreground">
-            {forecast.status === "on-track" ? "Tracking to target" : "Behind target"} Â·{" "}
+            {forecast.status === "on-track" ? "Tracking to target" : "Behind target"} ·{" "}
             {formatCurrencyCompact(forecast.gapToTarget, currency)} to go
           </p>
         </div>
@@ -299,6 +300,7 @@ export function Sidebar(props: SidebarContentProps) {
     openOpportunity,
     setSearchQuery,
   } = usePipeline();
+  const { organizationId } = useAuth();
   const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
   const favorites = React.useMemo(
     () => favoriteIds.flatMap<{ id: string; label: string; type: "deal" | "customer" }>((id) => {
@@ -415,6 +417,13 @@ export function Sidebar(props: SidebarContentProps) {
         <DockAction label="Settings" onClick={() => setView("settings")}>
           <Settings className="h-[18px] w-[18px]" />
         </DockAction>
+        {organizationId ? (
+          <EmailComposerAction
+            organizationId={organizationId}
+            label="Compose email"
+            compact
+          />
+        ) : null}
         <ThemeToggle />
       </div>
     </aside>
