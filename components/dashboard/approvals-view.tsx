@@ -237,15 +237,17 @@ export function ApprovalsView() {
             />
           </div>
         ) : (
-          <Label htmlFor="approval-comment">Comment (optional)</Label>
+          <div className="space-y-2">
+            <Label htmlFor="approval-comment">Comment (optional)</Label>
+            <Textarea
+              id="approval-comment"
+              rows={2}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              placeholder="Optional note for the audit log"
+            />
+          </div>
         )}
-        {decision?.kind === "approve" ? (
-          <input
-            id="approval-comment"
-            hidden
-            onChange={(event) => setComment(event.target.value)}
-          />
-        ) : null}
       </ConfirmDialog>
     </div>
   );

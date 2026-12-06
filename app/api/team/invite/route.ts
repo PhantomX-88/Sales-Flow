@@ -25,7 +25,15 @@ export async function POST(request: Request) {
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);
-    const siteUrl = resolveSiteUrl(request);
+    const skipEmail = Boolean(body.skipEmail);
+
+    let siteUrl: string | null = null;
+    let siteUrlError: string | null = null;
+    try {
+      siteUrl = resolveSiteUrl(request);
+    } catch (error) {
+      siteUrlError = error instanceof Error ? error.message : "SITE_URL is not configured.";
+    }
 
     const email = String(body.email ?? "").trim().toLowerCase();
     if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
@@ -91,7 +99,14 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (pendingError) return jsonError("Could not check existing invitations.", 500);
     if (pending) {
-      return jsonError("A pending invitation already exists for that email. Resend it instead.", 409);
+      return Response.json(
+        {
+          error: "A pending invitation already exists for that email. Resend it or generate a shareable link instead.",
+          code: "PENDING_EXISTS",
+          invitationId: pending.id,
+        },
+        { status: 409 },
+      );
     }
 
     const [{ data: organization, error: organizationError }, { data: inviterProfile, error: profileError }] =
@@ -134,17 +149,24 @@ export async function POST(request: Request) {
       return jsonError("The invitation could not be created. Try again later.", 500);
     }
 
-    const acceptUrl = `${siteUrl}/accept-invite?token=${rawToken}`;
-    const { sent, error: mailError } = await sendInvitationEmail(
-      {
-        to: email,
-        organizationName: organization?.name ?? "",
-        organizationTag: organization?.tag ?? "",
-        inviterName: inviterProfile?.full_name ?? "",
-        acceptUrl,
-        expiresAt: invitation.expires_at,
-      },
-    );
+    const acceptPath = `/accept-invite?token=${rawToken}`;
+    const acceptUrl = siteUrl ? `${siteUrl}${acceptPath}` : null;
+    const { sent, error: mailError } =
+      !skipEmail && acceptUrl
+        ? await sendInvitationEmail({
+            to: email,
+            organizationName: organization?.name ?? "",
+            organizationTag: organization?.tag ?? "",
+            inviterName: inviterProfile?.full_name ?? "",
+            acceptUrl,
+            expiresAt: invitation.expires_at,
+          })
+        : {
+            sent: false,
+            error: skipEmail
+              ? null
+              : `${siteUrlError ?? "Email origin is not configured."} Share the generated link manually.`,
+          };
 
     const { error: auditError } = await admin.from("audit_log").insert({
       organization_id: organizationId,
@@ -157,12 +179,13 @@ export async function POST(request: Request) {
         personal_target: personalTarget,
         target_period: targetPeriod,
         email_sent: sent,
+        skip_email: skipEmail,
       },
     });
     if (auditError) console.error("[api/team/invite] audit log insert failed:", auditError.code ?? "unknown");
 
     const warning = [
-      mailError ?? (sent ? null : "Email is not configured. Share the invitation link manually."),
+      mailError ?? (sent || skipEmail ? null : "Email is not configured. Share the invitation link manually."),
       auditError ? "The invitation could not be recorded in the audit log." : null,
     ]
       .filter(Boolean)
@@ -174,6 +197,7 @@ export async function POST(request: Request) {
         invitationId: invitation.id,
         expiresAt: invitation.expires_at,
         acceptUrl,
+        acceptPath,
         emailSent: sent,
         warning: warning || null,
       },

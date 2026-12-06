@@ -19,7 +19,15 @@ export async function POST(request: Request) {
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);
-    const siteUrl = resolveSiteUrl(request);
+    const skipEmail = Boolean(body.skipEmail);
+
+    let siteUrl: string | null = null;
+    let siteUrlError: string | null = null;
+    try {
+      siteUrl = resolveSiteUrl(request);
+    } catch (error) {
+      siteUrlError = error instanceof Error ? error.message : "SITE_URL is not configured.";
+    }
     const invitationId = String(body.invitationId ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(invitationId)) {
       return jsonError("A valid invitation id is required.", 400);
@@ -74,17 +82,24 @@ export async function POST(request: Request) {
     if (updateError) return jsonError("The invitation could not be resent.", 500);
     if (!updated) return jsonError("The invitation changed during this request. Refresh and try again.", 409);
 
-    const acceptUrl = `${siteUrl}/accept-invite?token=${rawToken}`;
-    const { sent, error: mailError } = await sendInvitationEmail(
-      {
-        to: updated.email,
-        organizationName: organization?.name ?? "",
-        organizationTag: organization?.tag ?? "",
-        inviterName: inviterProfile?.full_name ?? "",
-        acceptUrl,
-        expiresAt: updated.expires_at,
-      },
-    );
+    const acceptPath = `/accept-invite?token=${rawToken}`;
+    const acceptUrl = siteUrl ? `${siteUrl}${acceptPath}` : null;
+    const { sent, error: mailError } =
+      !skipEmail && acceptUrl
+        ? await sendInvitationEmail({
+            to: updated.email,
+            organizationName: organization?.name ?? "",
+            organizationTag: organization?.tag ?? "",
+            inviterName: inviterProfile?.full_name ?? "",
+            acceptUrl,
+            expiresAt: updated.expires_at,
+          })
+        : {
+            sent: false,
+            error: skipEmail
+              ? null
+              : `${siteUrlError ?? "Email origin is not configured."} Share the generated link manually.`,
+          };
 
     const { error: auditError } = await admin.from("audit_log").insert({
       organization_id: organizationId,
@@ -92,12 +107,12 @@ export async function POST(request: Request) {
       action: "invitation.resent",
       entity: "invitation",
       entity_id: invitationId,
-      metadata: { email: updated.email, send_count: updated.send_count, email_sent: sent },
+      metadata: { email: updated.email, send_count: updated.send_count, email_sent: sent, skip_email: skipEmail },
     });
     if (auditError) console.error("[api/team/resend] audit log insert failed:", auditError.code ?? "unknown");
 
     const warning = [
-      mailError ?? (sent ? null : "Email is not configured. Share the invitation link manually."),
+      mailError ?? (sent || skipEmail ? null : "Email is not configured. Share the invitation link manually."),
       auditError ? "The invitation could not be recorded in the audit log." : null,
     ]
       .filter(Boolean)
@@ -110,6 +125,7 @@ export async function POST(request: Request) {
         expiresAt: updated.expires_at,
         sendCount: updated.send_count,
         acceptUrl,
+        acceptPath,
         emailSent: sent,
         warning: warning || null,
       },

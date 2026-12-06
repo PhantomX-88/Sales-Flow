@@ -21,6 +21,7 @@ import { NotificationMenu } from "@/components/dashboard/notification-menu";
 import { ACTIVITY_STYLES } from "@/components/dashboard/activity-feed";
 import { OwnerAvatar } from "@/components/dashboard/owner-avatar";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -216,9 +217,11 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
     item.label.toLowerCase().includes(query),
   );
 
+  const isMoreActive = ["activities", "team", "approvals", "churn", "settings"].includes(view);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/75 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
-      <div className="flex h-[76px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/75">
+      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Button
           variant="ghost"
           size="icon"
@@ -229,27 +232,27 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           <Menu className="h-5 w-5" />
         </Button>
 
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm lg:hidden">
             S
           </span>
           <div className="hidden min-w-0 sm:block">
-            <p className="text-[14px] font-bold leading-tight tracking-tight">SalesFlow</p>
+            <p className="truncate text-[14px] font-bold leading-tight tracking-tight">SalesFlow</p>
             <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {organization?.tag || "Revenue workspace"}
             </p>
           </div>
         </div>
 
-        <nav aria-label="Primary navigation" className="hidden flex-1 items-center justify-center lg:flex">
-          <div className="flex items-center gap-1 rounded-full border border-border/75 bg-card/80 p-1 shadow-sm">
+        <nav aria-label="Primary navigation" className="hidden min-w-0 flex-1 items-center justify-center lg:flex">
+          <div className="flex items-center gap-1 rounded-full border border-border/75 bg-card/85 p-1 shadow-sm">
             {primaryNavigation.map((item) => (
               <button
                 key={item.label}
                 type="button"
                 aria-current={item.active ? "page" : undefined}
                 onClick={() => setView(item.view)}
-                className={`rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors xl:px-3.5 ${
                   item.active
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -260,7 +263,15 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             ))}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-9 rounded-full px-3 text-[13px] text-muted-foreground">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`h-8 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${
+                    isMoreActive
+                      ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
+                      : "text-muted-foreground"
+                  }`}
+                >
                   More
                 </Button>
               </DropdownMenuTrigger>
@@ -279,7 +290,10 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           </div>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="lg:hidden">
+            <ThemeToggle />
+          </div>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

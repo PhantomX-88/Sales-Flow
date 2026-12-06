@@ -27,8 +27,8 @@ const REASON_STYLES: Record<AttentionItem["reason"], { icon: typeof AlarmClock; 
   "overdue-close": { icon: AlarmClock, className: "icon-soft-danger" },
   "overdue-follow-up": { icon: AlarmClock, className: "icon-soft-warning" },
   "missing-next-step": { icon: ListTodo, className: "icon-soft-warning" },
-  "stale-activity": { icon: CalendarClock, className: "bg-sky-50 text-sky-600" },
-  "no-activity": { icon: CalendarClock, className: "bg-sky-50 text-sky-600" },
+  "stale-activity": { icon: CalendarClock, className: "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300" },
+  "no-activity": { icon: CalendarClock, className: "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300" },
 };
 
 function QueueRow({

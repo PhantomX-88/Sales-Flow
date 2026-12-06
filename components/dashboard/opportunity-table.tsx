@@ -155,8 +155,11 @@ function OpportunityRow({ opportunity, compact }: { opportunity: Opportunity; co
         </div>
       </TableCell>
 
-      <TableCell className={cn("w-[56px] text-right", cellPadding)}>
-        <div className="flex justify-end opacity-60 transition-opacity group-hover:opacity-100">
+      <TableCell className={cn("w-[92px] text-right", cellPadding)}>
+        <div
+          className="flex items-center justify-end gap-0.5 opacity-85 transition-opacity group-hover:opacity-100"
+          onClick={(event) => event.stopPropagation()}
+        >
           <OpportunityActions opportunity={opportunity} />
         </div>
       </TableCell>

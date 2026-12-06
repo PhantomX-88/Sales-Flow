@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, Copy, Mail, RotateCw, ShieldCheck, UserCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { Check, ChevronDown, Copy, Link2, Mail, RotateCw, ShieldCheck, UserCheck, UserMinus, UserPlus, Users } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
@@ -69,8 +69,16 @@ function periodStart(period: string): Date {
   return new Date(now.getFullYear(), now.getMonth(), 1);
 }
 
+function resolveShareUrl(result: InviteResult): string {
+  if (result.acceptUrl) return result.acceptUrl;
+  if (result.acceptPath && typeof window !== "undefined") {
+    return `${window.location.origin}${result.acceptPath}`;
+  }
+  return "";
+}
+
 const INVITATION_STATUS_STYLES: Record<InvitationRecord["status"], string> = {
-  pending: "border-sky-200 bg-sky-50 text-sky-700",
+  pending: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300",
   accepted: "soft-outline-success",
   revoked: "soft-outline-danger",
   expired: "border-border bg-muted text-muted-foreground",
@@ -192,7 +200,8 @@ export function TeamView() {
     await loadTeam();
   };
 
-  /* Phase 4 */  const handleBulkReassign = async (fromUserId: string, toUserId: string) => {
+  /* Phase 4 */
+  const handleBulkReassign = async (fromUserId: string, toUserId: string) => {
     if (!fromUserId || !toUserId || fromUserId === toUserId) {
       toast({
         title: "Pick a different member.",
@@ -218,33 +227,47 @@ export function TeamView() {
     await loadTeam();
   };
 
-  const handleResend = async (invitationId: string) => {
+  const handleResend = async (invitationId: string, skipEmail = false) => {
     try {
-      const result = await callTeamRoute<InviteResult>("/api/team/resend", { organizationId, invitationId });
-      if (result.emailSent) {
-        setResendLink(null);
+      const result = await callTeamRoute<InviteResult>("/api/team/resend", {
+        organizationId,
+        invitationId,
+        skipEmail,
+      });
+      const shareUrl = resolveShareUrl(result);
+      if (!shareUrl) {
+        throw new Error("The response did not include an invitation link.");
+      }
+      setResendLink({ invitationId, acceptUrl: shareUrl });
+      setCopiedResendLink(false);
+      if (skipEmail) {
+        toast({
+          title: "Shareable invitation link ready.",
+          description: "Copy the link below and share it with your teammate. Previous links no longer work.",
+        });
+      } else if (result.emailSent) {
         toast({
           title: "Invitation resent.",
           description: [
-            "A new link was issued; the old link no longer works.",
+            "A new link was issued and is also shown below; the old link no longer works.",
             result.warning,
           ]
             .filter(Boolean)
             .join(" "),
         });
-      } else if (result.acceptUrl) {
-        setResendLink({ invitationId, acceptUrl: result.acceptUrl });
-        setCopiedResendLink(false);
+      } else {
         toast({
           title: "A new link was created, but email was not sent.",
           description: result.warning ?? "Share the link below manually.",
         });
-      } else {
-        throw new Error("The resend response did not include an invitation link.");
       }
       await loadTeam();
     } catch (error) {
-      toast({ title: "Could not resend invitation.", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+      toast({
+        title: skipEmail ? "Could not generate invitation link." : "Could not resend invitation.",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
     }
   };
 
@@ -344,20 +367,20 @@ export function TeamView() {
                     >
                       <span
                         className={cn(
-                          "flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold",
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                           member.status === "active" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
                         )}
                       >
                         {initialsOf(member.fullName)}
                       </span>
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="truncate text-sm font-semibold">{member.fullName}</span>
                           <span
                             className={cn(
                               "rounded-full border px-2 py-0.5 text-2xs font-medium",
                               member.role === "owner"
-                                ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                                ? "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
                                 : "border-border bg-muted text-muted-foreground",
                             )}
                           >
@@ -375,6 +398,9 @@ export function TeamView() {
                             : "No personal target set"}
                         </span>
                       </span>
+                      <ChevronDown
+                        className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isExpanded && "rotate-180")}
+                      />
                     </button>
 
                     {member.role !== "owner" ? (
@@ -397,7 +423,7 @@ export function TeamView() {
                           Deactivate
                         </Button>
                       ) : (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <Button variant="outline" size="sm" onClick={() => void setMemberStatus(member.userId, "active")}>
                             <UserCheck />
                             Reactivate
@@ -422,10 +448,6 @@ export function TeamView() {
                         </div>
                       )
                     ) : null}
-
-                    <ChevronDown
-                      className={cn("h-4 w-4 text-muted-foreground transition-transform", isExpanded && "rotate-180")}
-                    />
                   </div>
 
                   {isExpanded ? (
@@ -537,8 +559,12 @@ export function TeamView() {
                 </span>
 
                 {invitation.status === "pending" ? (
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => void handleResend(invitation.id)}>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void handleResend(invitation.id, true)}>
+                      <Link2 />
+                      Get link
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void handleResend(invitation.id, false)}>
                       <RotateCw />
                       Resend
                     </Button>

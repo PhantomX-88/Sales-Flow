@@ -233,7 +233,7 @@ export function ScheduleCalendar() {
               </span>
             ))}
           </div>
-          <div className={cn("grid grid-cols-7", mode === "month" ? "" : "grid-rows-1")}>
+          <div className={cn("grid grid-cols-7 overflow-hidden rounded-b-xl border-x border-border/60", mode === "month" ? "" : "grid-rows-1")}>
             {calendarDays.map((date) => {
               const key = dateKey(date);
               const dayEvents = filteredEvents.filter((event) => event.date === key);
@@ -251,7 +251,7 @@ export function ScheduleCalendar() {
                   aria-label={`${key}, ${dayEvents.length} scheduled items`}
                   aria-pressed={selectedDate === key}
                   className={cn(
-                    "min-h-[76px] border-b border-r border-border/60 p-1.5 text-left transition-colors sm:min-h-[92px] sm:p-2",
+                    "min-h-[76px] border-b border-r border-border/60 p-1.5 text-left transition-colors [&:nth-child(7n)]:border-r-0 sm:min-h-[92px] sm:p-2",
                     selectedDate === key && "bg-primary/[0.06]",
                     isOutsideMonth && "opacity-40",
                     "hover:bg-muted/70",

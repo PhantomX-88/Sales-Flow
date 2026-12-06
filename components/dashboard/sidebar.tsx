@@ -57,7 +57,7 @@ interface NavItem {
   badge?: number;
 }
 
-export const SIDEBAR_WIDTH = 88;
+export const SIDEBAR_WIDTH = 76;
 
 function useNavSections(): { label: string; items: NavItem[] }[] {
   const { tasks, pendingDeletionCount } = usePipeline();
@@ -200,63 +200,65 @@ export function SidebarContent({ activeView, onNavigate, className }: SidebarCon
       </nav>
 
       <div className="shrink-0 border-t border-sidebar-border p-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              aria-label="Open user menu"
-            >
-              <OwnerAvatar name={currentUser} size="md" />
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate text-[13px] font-semibold">{currentUser}</span>
-                <span className="truncate text-2xs text-muted-foreground">
-                  {membershipRole ? membershipRole.split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ") : "Member"}
+        <div className="flex items-center gap-1.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left transition-colors duration-150 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                aria-label="Open user menu"
+              >
+                <OwnerAvatar name={currentUser} size="md" />
+                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span className="truncate text-[13px] font-semibold">{currentUser}</span>
+                  <span className="truncate text-2xs text-muted-foreground">
+                    {membershipRole ? membershipRole.split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ") : "Member"}
+                  </span>
                 </span>
-              </span>
-              <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="top" className="w-[15rem]">
-            <DropdownMenuLabel>Signed in as {currentUser}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                updateFilter("owner", currentUser);
-                setView("pipeline");
-              }}
-            >
-              <UserRound />
-              My open pipeline
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() =>
-                exportCsv(
-                  filtered.filter((opportunity) => opportunity.owner === currentUser),
-                  `salesflow-${currentUser.split(" ")[0].toLowerCase()}-pipeline.csv`,
-                )
-              }
-            >
-              <Download />
-              Export my pipeline
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setView("settings")}>
-              <Settings />
-              Workspace settings
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                signOut();
-                router.replace("/");
-              }}
-            >
-              <LogOut />
-              Log out
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" className="w-[15rem]">
+              <DropdownMenuLabel>Signed in as {currentUser}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  updateFilter("owner", currentUser);
+                  setView("pipeline");
+                }}
+              >
+                <UserRound />
+                My open pipeline
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  exportCsv(
+                    filtered.filter((opportunity) => opportunity.owner === currentUser),
+                    `salesflow-${currentUser.split(" ")[0].toLowerCase()}-pipeline.csv`,
+                  )
+                }
+              >
+                <Download />
+                Export my pipeline
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setView("settings")}>
+                <Settings />
+                Workspace settings
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  signOut();
+                  router.replace("/");
+                }}
+              >
+                <LogOut />
+                Log out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ThemeToggle />
+        </div>
       </div>
 
     </div>
@@ -267,10 +269,12 @@ function DockAction({
   label,
   children,
   onClick,
+  active = false,
 }: {
   label: string;
   children: React.ReactNode;
   onClick: () => void;
+  active?: boolean;
 }) {
   return (
     <Tooltip>
@@ -279,7 +283,12 @@ function DockAction({
           type="button"
           onClick={onClick}
           aria-label={label}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+            active
+              ? "bg-primary/15 text-primary"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
+          )}
         >
           {children}
         </button>
@@ -289,7 +298,7 @@ function DockAction({
   );
 }
 
-/** Compact desktop action dock; full navigation remains available in the mobile drawer. */
+/** Compact desktop action rail; full navigation remains available in the topbar & mobile drawer. */
 export function Sidebar(props: SidebarContentProps) {
   const {
     openCreateDialog,
@@ -324,32 +333,35 @@ export function Sidebar(props: SidebarContentProps) {
   const openSearch = () => window.dispatchEvent(new Event("salesflow:open-search"));
   return (
     <aside
-      className="fixed left-4 top-1/2 z-40 hidden -translate-y-1/2 lg:block"
+      className="fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col items-center justify-between border-r border-border/80 bg-sidebar/95 py-3.5 backdrop-blur-md lg:flex"
       data-active-view={props.activeView}
       aria-label="Quick actions"
     >
-      <div className="flex w-14 flex-col items-center gap-2 rounded-[28px] bg-slate-950 px-2 py-3 text-white shadow-[0_20px_55px_-18px_rgba(15,23,42,0.65)]">
-        <span className="mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+      <div className="flex w-full flex-1 flex-col items-center gap-2 overflow-y-auto px-2">
+        <button
+          type="button"
+          onClick={() => setView("overview")}
+          aria-label="SalesFlow home"
+          className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        >
           S
-        </span>
+        </button>
+
         <DockAction label="Search workspace" onClick={openSearch}>
           <Search className="h-[18px] w-[18px]" />
         </DockAction>
+
         <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Quick create"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-                >
-                  <Plus className="h-5 w-5" />
-                </button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="right">Quick create</TooltipContent>
-          </Tooltip>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              title="Quick create"
+              aria-label="Quick create"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align="start" className="w-52">
             <DropdownMenuItem onSelect={openCreateDialog}><Plus /> New deal</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => {
@@ -367,20 +379,16 @@ export function Sidebar(props: SidebarContentProps) {
         </DropdownMenu>
 
         <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`Favorites${favorites.length ? `, ${favorites.length} saved` : ""}`}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-                >
-                  <Star className="h-[18px] w-[18px]" />
-                </button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="right">Favorites</TooltipContent>
-          </Tooltip>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              title="Favorites"
+              aria-label={`Favorites${favorites.length ? `, ${favorites.length} saved` : ""}`}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              <Star className="h-[18px] w-[18px]" />
+            </button>
+          </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align="start" className="w-64">
             <DropdownMenuLabel>Favorites</DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -407,14 +415,16 @@ export function Sidebar(props: SidebarContentProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <DockAction label="Today's agenda" onClick={() => setView("tasks")}>
+        <DockAction label="Today's agenda" active={props.activeView === "tasks"} onClick={() => setView("tasks")}>
           <CalendarDays className="h-[18px] w-[18px]" />
         </DockAction>
-        <DockAction label="Pipeline" onClick={() => setView("pipeline")}>
+        <DockAction label="Pipeline" active={props.activeView === "pipeline"} onClick={() => setView("pipeline")}>
           <KanbanSquare className="h-[18px] w-[18px]" />
         </DockAction>
-        <div className="my-1 h-px w-7 bg-white/15" />
-        <DockAction label="Settings" onClick={() => setView("settings")}>
+      </div>
+
+      <div className="mt-2 flex w-full shrink-0 flex-col items-center gap-2 border-t border-sidebar-border pt-3">
+        <DockAction label="Settings" active={props.activeView === "settings"} onClick={() => setView("settings")}>
           <Settings className="h-[18px] w-[18px]" />
         </DockAction>
         {organizationId ? (

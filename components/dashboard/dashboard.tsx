@@ -110,7 +110,7 @@ function DashboardShell({
         </SheetContent>
       </Sheet>
 
-      <div className="lg:pl-[88px]" data-sidebar-width={SIDEBAR_WIDTH}>
+      <div className="lg:pl-[76px]" data-sidebar-width={SIDEBAR_WIDTH}>
         <Topbar onOpenMobileNav={() => setMobileNavOpen(true)} />
         <main
           id="dashboard-main"
@@ -167,6 +167,12 @@ export function DashboardRoute({
     if (isReady && isAuthenticated && !organizationId) router.replace("/onboarding");
   }, [isAuthenticated, isReady, organizationId, router]);
 
-  if (!isReady || !isAuthenticated || !organizationId) return null;
+  if (!isReady || !isAuthenticated || !organizationId) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Loading workspace…
+      </div>
+    );
+  }
   return <Dashboard initialView={initialView} initialSettingsTab={initialSettingsTab} />;
 }

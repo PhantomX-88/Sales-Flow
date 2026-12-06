@@ -24,7 +24,7 @@ const TONE_META: Record<
 > = {
   danger: { label: "Overdue", icon: CircleAlert, className: "icon-soft-danger" },
   warning: { label: "Closing soon", icon: Clock, className: "icon-soft-warning" },
-  info: { label: "Follow-up", icon: Clock, className: "bg-sky-50 text-sky-600" },
+  info: { label: "Follow-up", icon: Clock, className: "bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300" },
 };
 
 export function TasksView() {

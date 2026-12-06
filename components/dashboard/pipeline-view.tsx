@@ -33,9 +33,9 @@ function SummaryStrip() {
   ];
 
   return (
-    <Card className="grid grid-cols-2 divide-border sm:grid-cols-4 sm:divide-x">
+    <Card className="grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
       {items.map((item) => (
-        <div key={item.label} className="p-4">
+        <div key={item.label} className="bg-card p-4">
           <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
             {item.label}
           </p>

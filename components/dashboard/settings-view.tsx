@@ -213,8 +213,8 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile
               <MonitorPlay className="h-4 w-4" />
             </span>
             <p className="text-2xs leading-relaxed text-muted-foreground">
-              Dark mode is not enabled in v1, but every surface reads CSS custom properties, so a
-              theme can be added without touching components.
+              Switch between Light, Dark, and System themes anytime using the theme switcher in the
+              navigation rail or header.
             </p>
           </div>
         </Card>

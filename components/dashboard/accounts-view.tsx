@@ -354,12 +354,12 @@ function AccountCard({
       </div>
 
       {summary ? (
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
-          <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-            <OwnerAvatar name={summary.owner} size="sm" className="h-5 w-5 text-[9px]" />
-            Last activity {summary.lastActivity.toLowerCase()}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <span className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+            <OwnerAvatar name={summary.owner} size="sm" className="h-5 w-5 shrink-0 text-[9px]" />
+            <span className="truncate">Last activity {summary.lastActivity.toLowerCase()}</span>
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <Button
               variant="ghost"
               size="sm"
