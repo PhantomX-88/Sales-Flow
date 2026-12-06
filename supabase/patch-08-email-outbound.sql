@@ -61,3 +61,5 @@ drop trigger if exists organizations_clear_legacy_smtp_password on public.organi
 create trigger organizations_clear_legacy_smtp_password
 before insert or update on public.organizations
 for each row execute function public.clear_legacy_smtp_password();
+
+notify pgrst, 'reload schema';

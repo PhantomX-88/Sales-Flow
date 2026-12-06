@@ -478,3 +478,5 @@ end;
 $fn$;
 
 revoke all on function public.backfill_account_contacts() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';
