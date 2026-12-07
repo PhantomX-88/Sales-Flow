@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { buildCsv } = require("../lib/utils.ts");
 const { resolveSiteUrl } = require("../lib/server/mailer.ts");
 const { canEmailOpportunity } = require("../lib/server/auth.ts");
+const { scopeCustomerRecords } = require("../lib/metrics.ts");
 
 test("CSV exports neutralize formula-like strings and preserve numeric values", () => {
   assert.equal(
@@ -60,4 +61,27 @@ test("opportunity email access is restricted to owners or the assigned member", 
   assert.equal(canEmailOpportunity("sales_rep", "rep-id", "rep-id"), true);
   assert.equal(canEmailOpportunity("sales_rep", "rep-id", "another-rep-id"), false);
   assert.equal(canEmailOpportunity("sales_rep", "rep-id", null), false);
+});
+
+test("sub-users only receive customer records linked to their own opportunities", () => {
+  const accounts = [
+    { id: "account-own", organizationId: "org", name: "Own Customer", createdAt: "2026-01-01" },
+    { id: "account-other", organizationId: "org", name: "Other Customer", createdAt: "2026-01-01" },
+  ];
+  const contacts = [
+    { id: "contact-own", organizationId: "org", accountId: "account-own", fullName: "Own Contact", createdAt: "2026-01-01" },
+    { id: "contact-other", organizationId: "org", accountId: "account-other", fullName: "Other Contact", createdAt: "2026-01-01" },
+  ];
+  const opportunities = [{
+    id: "deal-own",
+    company: "Own Customer",
+    contact: "Own Contact",
+    accountId: "account-own",
+    contactId: "contact-own",
+  }];
+
+  const scoped = scopeCustomerRecords(accounts, contacts, opportunities, true);
+
+  assert.deepEqual(scoped.accounts.map((account) => account.name), ["Own Customer"]);
+  assert.deepEqual(scoped.contacts.map((contact) => contact.fullName), ["Own Contact"]);
 });

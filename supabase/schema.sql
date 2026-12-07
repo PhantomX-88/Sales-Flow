@@ -2918,23 +2918,87 @@ end;
 $phase1$;
 
 create policy accounts_select on public.accounts
-  for select using (public.is_organization_member(organization_id));
+  for select using (
+    exists (
+      select 1 from public.organization_members
+      where organization_id = accounts.organization_id
+        and user_id = (select auth.uid())
+        and status = 'active'
+        and role in ('owner', 'admin', 'sales_manager', 'viewer')
+    )
+    or created_by = (select auth.uid())
+    or exists (
+      select 1 from public.opportunities
+      where organization_id = accounts.organization_id
+        and account_id = accounts.id
+        and owner_id = (select auth.uid())
+        and deleted_at is null
+    )
+  );
 create policy accounts_insert on public.accounts
   for insert with check (public.is_organization_member(organization_id));
 create policy accounts_update on public.accounts
   for update
-  using (public.is_organization_member(organization_id))
+  using (
+    exists (
+      select 1 from public.organization_members
+      where organization_id = accounts.organization_id
+        and user_id = (select auth.uid())
+        and status = 'active'
+        and role in ('owner', 'admin', 'sales_manager')
+    )
+    or created_by = (select auth.uid())
+    or exists (
+      select 1 from public.opportunities
+      where organization_id = accounts.organization_id
+        and account_id = accounts.id
+        and owner_id = (select auth.uid())
+        and deleted_at is null
+    )
+  )
   with check (public.is_organization_member(organization_id));
 create policy accounts_delete on public.accounts
   for delete using (public.is_organization_owner(organization_id));
 
 create policy contacts_select on public.contacts
-  for select using (public.is_organization_member(organization_id));
+  for select using (
+    exists (
+      select 1 from public.organization_members
+      where organization_id = contacts.organization_id
+        and user_id = (select auth.uid())
+        and status = 'active'
+        and role in ('owner', 'admin', 'sales_manager', 'viewer')
+    )
+    or created_by = (select auth.uid())
+    or exists (
+      select 1 from public.opportunities
+      where organization_id = contacts.organization_id
+        and (contact_id = contacts.id or account_id = contacts.account_id)
+        and owner_id = (select auth.uid())
+        and deleted_at is null
+    )
+  );
 create policy contacts_insert on public.contacts
   for insert with check (public.is_organization_member(organization_id));
 create policy contacts_update on public.contacts
   for update
-  using (public.is_organization_member(organization_id))
+  using (
+    exists (
+      select 1 from public.organization_members
+      where organization_id = contacts.organization_id
+        and user_id = (select auth.uid())
+        and status = 'active'
+        and role in ('owner', 'admin', 'sales_manager')
+    )
+    or created_by = (select auth.uid())
+    or exists (
+      select 1 from public.opportunities
+      where organization_id = contacts.organization_id
+        and (contact_id = contacts.id or account_id = contacts.account_id)
+        and owner_id = (select auth.uid())
+        and deleted_at is null
+    )
+  )
   with check (public.is_organization_member(organization_id));
 create policy contacts_delete on public.contacts
   for delete using (public.is_organization_owner(organization_id));

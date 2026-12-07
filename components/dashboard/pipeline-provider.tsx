@@ -23,6 +23,7 @@ import {
   filterOpportunities,
   isProbabilityOverridden,
   sortOpportunities,
+  scopeCustomerRecords,
 } from "@/lib/metrics";
 import { dataset, KANBAN_STAGES, ownerNames as configuredOwnerNames, TODAY } from "@/lib/pipeline-config";
 import type {
@@ -552,12 +553,16 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
             );
           } else {
             setRecordsLoadError(null);
-            setAccountRecords(
-              ((accountsResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow),
+            const loadedAccounts = ((accountsResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow);
+            const loadedContacts = ((contactsResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow);
+            const scopedCustomers = scopeCustomerRecords(
+              loadedAccounts,
+              loadedContacts,
+              loadedOpportunities,
+              scopeToSelf,
             );
-            setContactRecords(
-              ((contactsResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow),
-            );
+            setAccountRecords(scopedCustomers.accounts);
+            setContactRecords(scopedCustomers.contacts);
           }
           const memberRows = ((membersResult.data ?? []) as { user_id: string }[]) ?? [];
           if (memberRows.length) {
@@ -629,8 +634,16 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setActivities((activityResult.data ?? []).map((row) => fromActivityRow(row as Record<string, unknown>)));
-      setAccountRecords(((accountResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow));
-      setContactRecords(((contactResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow));
+      const loadedAccounts = ((accountResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow);
+      const loadedContacts = ((contactResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow);
+      const scopedCustomers = scopeCustomerRecords(
+        loadedAccounts,
+        loadedContacts,
+        opportunities,
+        membershipRole === "sales_rep" && Boolean(userId),
+      );
+      setAccountRecords(scopedCustomers.accounts);
+      setContactRecords(scopedCustomers.contacts);
     };
     const handleEmailSent = (event: Event) => {
       const opportunityId = (event as CustomEvent<{ opportunityId?: string }>).detail?.opportunityId;
@@ -643,7 +656,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("salesflow:email-sent", handleEmailSent);
     return () => window.removeEventListener("salesflow:email-sent", handleEmailSent);
-  }, [organizationId]);
+  }, [membershipRole, opportunities, organizationId, userId]);
 
   const setSearchQuery = React.useCallback((value: string) => {
     setSearchQueryState(value);

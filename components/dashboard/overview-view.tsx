@@ -15,9 +15,13 @@ import { Button } from "@/components/ui/button";
 import { formatCurrencyCompact, formatPercent } from "@/lib/utils";
 
 export function OverviewView() {
-  const { displayName } = useAuth();
+  const { displayName, organization, membershipRole } = useAuth();
   const { openCreateDialog, forecast, metrics, attention, currency } = usePipeline();
   const firstName = displayName && !displayName.includes("@") ? displayName.trim().split(/\s+/)[0] : null;
+  const isAdmin = membershipRole === "owner" || membershipRole === "admin";
+  const greetingName = isAdmin
+    ? organization?.name?.trim() || "Your company"
+    : firstName ?? "Team member";
 
   return (
     <div className="space-y-5 pb-10">
@@ -29,7 +33,7 @@ export function OverviewView() {
           <h1 className="text-[30px] font-bold leading-[1.02] tracking-[-0.045em] sm:text-[38px]">
             Good to see you,
             <br />
-            <span className="text-primary">{firstName ?? "Sales team"}.</span>
+            <span className="text-primary">{greetingName}.</span>
           </h1>
           <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
             A clear view of what is moving, what needs a follow-up, and how the team is tracking.

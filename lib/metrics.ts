@@ -9,8 +9,10 @@ import {
   STAGE_PROBABILITY,
 } from "@/lib/pipeline-config";
 import type {
+  AccountRecord,
   AccountSummary,
   Activity,
+  ContactRecord,
   Filters,
   ForecastSummary,
   FunnelStage,
@@ -429,6 +431,39 @@ export function computeKpis(
  * or no logged activity for `STALE_ACTIVITY_DAYS` days (attention) — never the
  * raw deal age.
  */
+export function scopeCustomerRecords(
+  accounts: AccountRecord[],
+  contacts: ContactRecord[],
+  opportunities: Opportunity[],
+  scopeToSelf: boolean,
+): { accounts: AccountRecord[]; contacts: ContactRecord[] } {
+  if (!scopeToSelf) return { accounts, contacts };
+
+  const accountIds = new Set(
+    opportunities.map((opportunity) => opportunity.accountId).filter((id): id is string => Boolean(id)),
+  );
+  const contactIds = new Set(
+    opportunities.map((opportunity) => opportunity.contactId).filter((id): id is string => Boolean(id)),
+  );
+  const companyNames = new Set(
+    opportunities.map((opportunity) => opportunity.company.trim().toLowerCase()).filter(Boolean),
+  );
+
+  const scopedAccounts = accounts.filter(
+    (account) =>
+      accountIds.has(account.id) ||
+      companyNames.has(account.name.trim().toLowerCase()),
+  );
+  const scopedAccountIds = new Set(scopedAccounts.map((account) => account.id));
+  const scopedContacts = contacts.filter(
+    (contact) =>
+      contactIds.has(contact.id) ||
+      (contact.accountId ? scopedAccountIds.has(contact.accountId) : false),
+  );
+
+  return { accounts: scopedAccounts, contacts: scopedContacts };
+}
+
 export function computeAccounts(
   opportunities: Opportunity[],
   activities: Activity[],
