@@ -1,3 +1,6 @@
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
 import type { OrganizationEmailConfig } from "@/lib/server/email-config";
 
 export interface OutboundAttachment {
@@ -13,6 +16,100 @@ export interface OutboundEmail {
   subject: string;
   text: string;
   attachments: OutboundAttachment[];
+}
+
+interface SmtpAddress {
+  address: string;
+  family: number;
+}
+
+type ResolveSmtpAddresses = (host: string) => Promise<SmtpAddress[]>;
+
+const IPV4_NON_PUBLIC_RANGES: Array<[string, number]> = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+];
+
+function ipv4ToBigInt(address: string): bigint {
+  return address.split(".").reduce((result, octet) => (result << 8n) | BigInt(octet), 0n);
+}
+
+function isInIpv4Range(address: string, network: string, length: number): boolean {
+  const mask = (0xffffffffn << BigInt(32 - length)) & 0xffffffffn;
+  return (ipv4ToBigInt(address) & mask) === (ipv4ToBigInt(network) & mask);
+}
+
+function ipv6ToBigInt(address: string): bigint | null {
+  if (address.includes("%")) return null;
+  let normalized = address.toLowerCase();
+  const ipv4Tail = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(normalized);
+  if (ipv4Tail) {
+    if (isIP(ipv4Tail[1]) !== 4) return null;
+    const octets = ipv4Tail[1].split(".").map(Number);
+    const high = ((octets[0] << 8) | octets[1]).toString(16);
+    const low = ((octets[2] << 8) | octets[3]).toString(16);
+    normalized = `${normalized.slice(0, ipv4Tail.index)}${high}:${low}`;
+  }
+
+  const halves = normalized.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = halves.length === 2 ? 8 - left.length - right.length : 0;
+  const groups = halves.length === 2
+    ? [...left, ...Array.from({ length: missing }, () => "0"), ...right]
+    : left;
+  if (groups.length !== 8 || groups.some((group) => !/^[\da-f]{1,4}$/.test(group))) return null;
+  return groups.reduce((result, group) => (result << 16n) | BigInt(`0x${group}`), 0n);
+}
+
+export function isPublicSmtpAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) {
+    return !IPV4_NON_PUBLIC_RANGES.some(([network, length]) =>
+      isInIpv4Range(address, network, length),
+    );
+  }
+  if (family !== 6) return false;
+
+  const numeric = ipv6ToBigInt(address);
+  if (numeric === null) return false;
+  const prefix = (bits: number, length: number) => numeric >> BigInt(128 - length) === BigInt(bits);
+  return (
+    prefix(1, 3) &&
+    !prefix(0x20010, 23) &&
+    !prefix(0x20010db8, 32) &&
+    !prefix(0x2002, 16) &&
+    !prefix(0x3fff0, 20)
+  );
+}
+
+async function resolveSmtpAddresses(host: string): Promise<SmtpAddress[]> {
+  return dnsLookup(host, { all: true, verbatim: true });
+}
+
+export async function resolvePublicSmtpAddress(
+  host: string,
+  resolveAddresses: ResolveSmtpAddresses = resolveSmtpAddresses,
+): Promise<string> {
+  const addresses = await resolveAddresses(host);
+  if (!addresses.length || addresses.some(({ address }) => !isPublicSmtpAddress(address))) {
+    throw new Error("SMTP host must resolve only to public IP addresses.");
+  }
+  return addresses.find(({ family }) => family === 4)?.address ?? addresses[0].address;
 }
 
 function sender(config: OrganizationEmailConfig) {
@@ -51,14 +148,14 @@ async function sendWithSmtp(config: OrganizationEmailConfig, email: OutboundEmai
   if (!config.smtpPassword || !config.smtpHost || !config.smtpUser) {
     throw new Error("SMTP settings are incomplete. Re-enter the credentials in Settings.");
   }
-
+  const smtpAddress = await resolvePublicSmtpAddress(config.smtpHost);
   const nodemailer = await import("nodemailer");
   const transporter = nodemailer.createTransport({
-    host: config.smtpHost,
+    host: smtpAddress,
     port: config.smtpPort,
     secure: config.smtpEncryption === "ssl",
     requireTLS: config.smtpEncryption === "starttls",
-    ignoreTLS: config.smtpEncryption === "none",
+    tls: { servername: isIP(config.smtpHost) ? undefined : config.smtpHost },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 30_000,

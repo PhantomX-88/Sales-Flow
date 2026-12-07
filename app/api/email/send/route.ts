@@ -1,4 +1,4 @@
-import { requireActiveMember } from "@/lib/server/auth";
+import { canEmailOpportunity, requireActiveMember } from "@/lib/server/auth";
 import { loadOrganizationEmailConfig } from "@/lib/server/email-config";
 import { sendOrganizationEmail, type OutboundAttachment } from "@/lib/server/email-dispatcher";
 import { isUuid, jsonError } from "@/lib/server/http";
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
   const [opportunityResult, accountResult, contactResult] = await Promise.all([
     opportunityId
-      ? gate.admin.from("opportunities").select("id, account_id, contact_id").eq("organization_id", orgId).eq("id", opportunityId).maybeSingle()
+      ? gate.admin.from("opportunities").select("id, owner_id, account_id, contact_id").eq("organization_id", orgId).eq("id", opportunityId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     accountId
       ? gate.admin.from("accounts").select("id").eq("organization_id", orgId).eq("id", accountId).maybeSingle()
@@ -107,6 +107,13 @@ export async function POST(request: Request) {
     (contactId && !contactResult.data)
   ) {
     return jsonError("The linked deal or customer is not in this organization.", 404);
+  }
+  if (
+    opportunityId &&
+    opportunityResult.data &&
+    !canEmailOpportunity(gate.owner.role, gate.owner.userId, opportunityResult.data.owner_id)
+  ) {
+    return jsonError("You can only send email for deals assigned to you.", 403);
   }
 
   let config;
@@ -142,6 +149,8 @@ export async function POST(request: Request) {
     contact_id: contactId,
     type: "email",
     text: activityText,
+    created_by: gate.owner.userId,
+    created_by_name: sentBy,
     created_at: sentAt,
     metadata: {
       subject,

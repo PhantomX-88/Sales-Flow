@@ -111,6 +111,8 @@ export interface Activity {
   time: string;
   /** Raw ISO timestamp from `created_at`; drives real last-activity math. */
   createdAt?: string;
+  createdBy?: string;
+  createdByName?: string;
   opportunityId?: string;
   accountId?: string;
   contactId?: string;

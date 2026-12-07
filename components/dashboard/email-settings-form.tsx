@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/use-toast";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type Provider = "smtp" | "resend" | null;
-type Encryption = "ssl" | "starttls" | "none";
+type Encryption = "ssl" | "starttls";
 
 interface EmailSettings {
   provider: Provider;
@@ -199,7 +199,7 @@ export function EmailSettingsForm({ organizationId }: { organizationId: string }
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="smtp-host">SMTP host</Label><Input id="smtp-host" value={settings.smtpHost} onChange={(event) => update("smtpHost", event.target.value)} placeholder="mail.example.com" required /></div>
             <div className="space-y-2"><Label htmlFor="smtp-port">Port</Label><Input id="smtp-port" type="number" min={1} max={65535} value={settings.smtpPort} onChange={(event) => update("smtpPort", Number(event.target.value))} required /></div>
-            <div className="space-y-2"><Label htmlFor="smtp-encryption">Encryption</Label><select id="smtp-encryption" className={inputClass} value={settings.smtpEncryption} onChange={(event) => update("smtpEncryption", event.target.value as Encryption)}><option value="ssl">SSL/TLS</option><option value="starttls">STARTTLS</option><option value="none">None</option></select></div>
+            <div className="space-y-2"><Label htmlFor="smtp-encryption">Encryption</Label><select id="smtp-encryption" className={inputClass} value={settings.smtpEncryption} onChange={(event) => update("smtpEncryption", event.target.value as Encryption)}><option value="ssl">SSL/TLS</option><option value="starttls">STARTTLS</option></select></div>
             <div className="space-y-2"><Label htmlFor="smtp-username">Username</Label><Input id="smtp-username" value={settings.smtpUser} onChange={(event) => update("smtpUser", event.target.value)} autoComplete="username" required /></div>
           </div>
           <div className="space-y-2">

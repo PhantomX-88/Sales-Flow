@@ -9,7 +9,7 @@ import {
 import { jsonError } from "@/lib/server/http";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ENCRYPTIONS: SmtpEncryption[] = ["ssl", "starttls", "none"];
+const ENCRYPTIONS: SmtpEncryption[] = ["ssl", "starttls"];
 
 function responseSettings(settings: ReturnType<typeof getStoredEmailSettings>) {
   return Response.json(
@@ -80,7 +80,7 @@ export async function PUT(request: Request) {
       return jsonError("SMTP port must be between 1 and 65535.", 400);
     }
     if (!ENCRYPTIONS.includes(smtpEncryption)) {
-      return jsonError("Choose SSL/TLS, STARTTLS, or None for the connection encryption.", 400);
+      return jsonError("Choose SSL/TLS or STARTTLS for the connection encryption.", 400);
     }
     if (!smtpUser || smtpUser.length > 254) return jsonError("Enter the SMTP username.", 400);
     if (!smtpPassword && !existing.smtpPasswordCipher) {

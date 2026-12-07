@@ -508,6 +508,8 @@ Supabase's current Next.js documentation uses these environment variables for th
 
 1. Create a Supabase project and copy its project URL and publishable key into `.env.local`.
 2. Open the Supabase SQL Editor and run the entire [`supabase/schema.sql`](supabase/schema.sql) file. It creates the workspace RPC and refreshes the API schema cache. If you ran an older version already, run the current file again.
+   Existing deployments that are not rerunning the full schema should apply [`supabase/patch-09-workspace-activity-and-duplicate-check.sql`](supabase/patch-09-workspace-activity-and-duplicate-check.sql) after the schema. It records activity authors for the admin feed and provides the organization-scoped duplicate check used by deal creation and import review.
+7. Outbound SMTP connections require SSL/TLS or STARTTLS and SMTP hosts must resolve only to public IP addresses. Private-network SMTP servers are not supported.
 3. In Authentication settings, choose whether new accounts must confirm their email address. If confirmation is enabled, users confirm their email before signing in.
 4. In **Authentication → URL Configuration**, set the Site URL to your deployed app URL and add these Redirect URLs:
   - `http://localhost:3000/reset-password` for local development.

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { buildCsv } = require("../lib/utils.ts");
 const { resolveSiteUrl } = require("../lib/server/mailer.ts");
+const { canEmailOpportunity } = require("../lib/server/auth.ts");
 
 test("CSV exports neutralize formula-like strings and preserve numeric values", () => {
   assert.equal(
@@ -52,4 +53,11 @@ test("production invitations fail closed when SITE_URL is missing or unsafe", ()
     if (previousSiteUrl === undefined) delete process.env.SITE_URL;
     else process.env.SITE_URL = previousSiteUrl;
   }
+});
+
+test("opportunity email access is restricted to owners or the assigned member", () => {
+  assert.equal(canEmailOpportunity("owner", "owner-id", "rep-id"), true);
+  assert.equal(canEmailOpportunity("sales_rep", "rep-id", "rep-id"), true);
+  assert.equal(canEmailOpportunity("sales_rep", "rep-id", "another-rep-id"), false);
+  assert.equal(canEmailOpportunity("sales_rep", "rep-id", null), false);
 });

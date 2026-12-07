@@ -12,6 +12,7 @@ import {
   TriangleAlert,
   Trophy,
   UserPlus,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -102,6 +103,12 @@ export function ActivityFeed({ limit = 5, showViewAll = false, className }: Acti
                       <CalendarCheck className="h-3 w-3" aria-hidden="true" />
                       {activity.time}
                     </p>
+                    {activity.createdByName ? (
+                      <p className="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
+                        <UserRound className="h-3 w-3" aria-hidden="true" />
+                        By {activity.createdByName}
+                      </p>
+                    ) : null}
                   </div>
                 </li>
               );

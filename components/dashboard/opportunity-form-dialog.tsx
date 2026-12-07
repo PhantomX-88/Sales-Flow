@@ -103,7 +103,7 @@ export function OpportunityFormDialog({
   onOpenChange,
   opportunity = null,
 }: OpportunityFormDialogProps) {
-  const { createOpportunity, updateOpportunity, ownerNames, metadata, currency, accountRecords, contactRecords } =
+  const { checkDuplicateOpportunity, createOpportunity, updateOpportunity, ownerNames, metadata, currency, accountRecords, contactRecords } =
     usePipeline();
   const isEdit = Boolean(opportunity);
   const [draft, setDraft] = React.useState<OpportunityDraft>(() => emptyDraft(ownerNames[0] ?? ""));
@@ -228,6 +228,12 @@ export function OpportunityFormDialog({
     setIsSaving(true);
     setSubmitError(null);
     try {
+      if (!isEdit && await checkDuplicateOpportunity(draft)) {
+        setSubmitError(
+          "This deal has already been entered (same company, value and expected close date). Check existing deals before saving.",
+        );
+        return;
+      }
       const saved = isEdit && opportunity
         ? await updateOpportunity(opportunity.id, draft)
         : await createOpportunity(draft);

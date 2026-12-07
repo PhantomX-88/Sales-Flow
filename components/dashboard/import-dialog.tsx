@@ -27,6 +27,7 @@ import {
   buildErrorCsv,
   buildImportTemplate,
   detectDuplicates,
+  duplicateKey,
   parseCsv,
   validateRows,
   type DuplicatePolicy,
@@ -41,6 +42,7 @@ import {
 import { cn, downloadCsv } from "@/lib/utils";
 
 type Step = "upload" | "map" | "review" | "running" | "done";
+const DUPLICATE_CHECK_BATCH_SIZE = 10;
 
 const STEP_LABELS: Record<Step, string> = {
   upload: "1 · Upload",
@@ -56,7 +58,7 @@ interface ImportDialogProps {
 }
 
 export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
-  const { importDeals, eligibleOwners, ownerNames, currency, opportunities } = usePipeline();
+  const { checkDuplicateOpportunity, importDeals, eligibleOwners, ownerNames, currency, opportunities } = usePipeline();
 
   const [step, setStep] = React.useState<Step>("upload");
   const [fileName, setFileName] = React.useState("");
@@ -70,6 +72,8 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
   const [progress, setProgress] = React.useState({ done: 0, total: 0 });
   const [results, setResults] = React.useState<ImportJobResult[]>([]);
   const [running, setRunning] = React.useState(false);
+  const [isCheckingDuplicates, setIsCheckingDuplicates] = React.useState(false);
+  const validationRun = React.useRef(0);
 
   const defaultOwner = ownerNames[0] ?? eligibleOwners[0] ?? "";
 
@@ -86,6 +90,8 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
     setProgress({ done: 0, total: 0 });
     setResults([]);
     setRunning(false);
+    validationRun.current += 1;
+    setIsCheckingDuplicates(false);
   }
 
   function handleClose(nextOpen: boolean) {
@@ -115,8 +121,11 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
     }
   }
 
-  function runValidation() {
+  async function runValidation() {
     if (!parsed) return;
+    const runId = ++validationRun.current;
+    setParseError(null);
+    setIsCheckingDuplicates(true);
     const context: RowContext = {
       currency,
       defaultOwner,
@@ -132,12 +141,58 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
         expectedCloseDate: opportunity.expectedCloseDate,
       })),
     );
-    setValidated(rows);
-    setDuplicates(matches);
-    setUpdateSelection(new Set([...matches.entries()]
-      .filter(([, match]) => match.existingId)
-      .map(([index]) => index)));
-    setStep("review");
+    try {
+      const checkedKeys = new Set<string>();
+      const duplicateChecks = rows.flatMap((row, index) => {
+        const deal = row.deal;
+        if (!deal || matches.has(index)) return [];
+        const key = duplicateKey(deal.company, deal.value, deal.expectedCloseDate);
+        if (checkedKeys.has(key)) return [];
+        checkedKeys.add(key);
+        return [
+          () => checkDuplicateOpportunity({
+            company: deal.company,
+            contact: deal.contact,
+            email: deal.email ?? "",
+            phone: deal.phone ?? "",
+            value: String(deal.value),
+            stage: deal.stage,
+            probability: String(deal.probability),
+            expectedCloseDate: deal.expectedCloseDate,
+            leadSource: deal.leadSource,
+            owner: deal.owner,
+            notes: "",
+          }).then((isDuplicate) => {
+            if (isDuplicate) matches.set(index, { organizationMatch: true });
+          }),
+        ];
+      });
+      for (let index = 0; index < duplicateChecks.length; index += DUPLICATE_CHECK_BATCH_SIZE) {
+        if (validationRun.current !== runId) return;
+        await Promise.all(
+          duplicateChecks
+            .slice(index, index + DUPLICATE_CHECK_BATCH_SIZE)
+            .map((check) => check()),
+        );
+      }
+      if (validationRun.current !== runId) return;
+      setValidated(rows);
+      setDuplicates(matches);
+      setUpdateSelection(new Set([...matches.entries()]
+        .filter(([, match]) => match.existingId)
+        .map(([index]) => index)));
+      setStep("review");
+    } catch (error) {
+      if (validationRun.current === runId) {
+        setParseError(
+          error instanceof Error
+            ? error.message
+            : "Existing deals could not be checked. Try previewing the file again.",
+        );
+      }
+    } finally {
+      if (validationRun.current === runId) setIsCheckingDuplicates(false);
+    }
   }
 
   const validCount = validated.filter((row) => row.deal).length;
@@ -350,6 +405,11 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
               Showing the first {Math.min(5, parsed.rows.length)} of {parsed.rows.length} data
               rows. Nothing has been imported yet.
             </p>
+            {parseError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {parseError}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {/* ── Step: review ─────────────────────────────────────────── */}
@@ -421,7 +481,9 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
                         {validated[rowIndex]?.deal?.company ?? ""} (
                         {duplicate.existingId
                           ? `existing deal ${duplicate.existingId.slice(0, 8)}…`
-                          : `duplicate of row ${(duplicate.earlierRowIndex ?? 0) + 1} in this file`}
+                          : duplicate.organizationMatch
+                            ? "matching deal already exists in this organization"
+                            : `duplicate of row ${(duplicate.earlierRowIndex ?? 0) + 1} in this file`}
                         )
                       </li>
                     ))}
@@ -566,7 +628,9 @@ export function ImportDialog({ open, onOpenChange }: ImportDialogProps) {
             </Button>
           ) : null}
           {step === "map" ? (
-            <Button onClick={runValidation}>Preview &amp; validate</Button>
+            <Button onClick={runValidation} disabled={isCheckingDuplicates}>
+              {isCheckingDuplicates ? "Checking existing deals..." : "Preview &amp; validate"}
+            </Button>
           ) : null}
           {step === "review" ? (
             <Button onClick={() => void startImport()} disabled={importable === 0}>

@@ -168,6 +168,7 @@ interface PipelineContextValue {
   closeEditDialog: () => void;
 
   /* actions */
+  checkDuplicateOpportunity: (draft: OpportunityDraft) => Promise<boolean>;
   createOpportunity: (draft: OpportunityDraft) => Promise<boolean>;
   updateOpportunity: (id: string, draft: OpportunityDraft) => Promise<boolean>;
   moveStage: (id: string, stage: PipelineStage) => void;
@@ -380,6 +381,8 @@ function fromActivityRow(row: Record<string, unknown>): Activity {
     text: String(row.text),
     time: row.created_at ? new Date(String(row.created_at)).toLocaleString() : "Just now",
     createdAt: row.created_at ? String(row.created_at) : undefined,
+    createdBy: row.created_by ? String(row.created_by) : undefined,
+    createdByName: row.created_by_name ? String(row.created_by_name) : undefined,
     opportunityId: row.opportunity_id ? String(row.opportunity_id) : undefined,
     accountId: row.account_id ? String(row.account_id) : undefined,
     contactId: row.contact_id ? String(row.contact_id) : undefined,
@@ -466,125 +469,149 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     }
 
     let mounted = true;
+    let activeRequest = false;
+    let didLoad = false;
     async function loadWorkspaceData() {
-      setIsLoading(true);
-      const supabase = getSupabaseClient();
-      // Sub-users load only their own deals; RLS enforces the same rule
-      // server-side — the explicit filter just narrows the payload.
-      const scopeToSelf = membershipRole === "sales_rep" && Boolean(userId);
-      let opportunitiesQuery = supabase
-        .from("opportunities")
-        .select("*")
-        .eq("organization_id", organizationId);
-      if (scopeToSelf) {
-        opportunitiesQuery = opportunitiesQuery.eq("owner_id", userId as string);
-      }
-      // Sentinel UUID keeps the query valid while userId is still null;
-      // it never matches a real row.
-      const targetUserId = userId ?? "00000000-0000-0000-0000-000000000000";
-      const [opportunitiesResult, activitiesResult, targetResult, deletionResult, accountsResult, contactsResult, membersResult] = await Promise.all([
-        opportunitiesQuery.order("created_at", { ascending: false }),
-        supabase.from("activities").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }),
-        supabase
-          .from("sales_targets")
-          .select("target_amount, period")
-          .eq("organization_id", organizationId)
-          .eq("user_id", targetUserId)
-          .maybeSingle(),
-        // Phase 5: owners get the approvals queue; sub-users get their own
-        // request statuses ("Deletion pending" badge). RLS narrows rows.
-        supabase
-          .from("deletion_requests")
-          .select(
-            "id, opportunity_id, requested_by, reason, status, reviewed_by, review_comment, created_at, reviewed_at",
-          )
-          .eq("organization_id", organizationId)
-          .order("created_at", { ascending: false }),
-        // Phase 1: shared account/contact records — RLS scopes them to the org.
-        supabase.from("accounts").select("*").eq("organization_id", organizationId).order("name"),
-        supabase.from("contacts").select("*").eq("organization_id", organizationId).order("full_name"),
-        // Eligible owners for imports/assignment (RLS: reps see themselves only).
-        supabase
-          .from("organization_members")
-          .select("user_id, status")
-          .eq("organization_id", organizationId)
-          .eq("status", "active"),
-      ]);
-      if (!mounted) return;
-      if (opportunitiesResult.error || activitiesResult.error) {
-        setLoadError("Could not load organization data. Check your connection and Row Level Security policies, then reload.");
-        toast({ title: "Could not load organization data.", description: "Check your Supabase tables and Row Level Security policies.", variant: "destructive" });
-      } else {
-        setLoadError(null);
-        const loadedOpportunities = (opportunitiesResult.data ?? []).map((row) =>
-          fromOpportunityRow(row as Record<string, unknown>),
-        );
-        const companyNameById = new Map(loadedOpportunities.map((o) => [o.id, o.company]));
-        setOpportunities(loadedOpportunities);
-        setActivities((activitiesResult.data ?? []).map((row) => fromActivityRow(row as Record<string, unknown>)));
-        setDeletionRequests(
-          ((deletionResult.data ?? []) as Record<string, unknown>[]).map((row) => ({
-            id: String(row.id),
-            opportunityId: String(row.opportunity_id),
-            opportunityCompany: companyNameById.get(String(row.opportunity_id)) ?? "Opportunity",
-            requestedBy: String(row.requested_by),
-            reason: String(row.reason ?? ""),
-            status: String(row.status ?? "pending") as DeletionRequest["status"],
-            reviewedBy: row.reviewed_by ? String(row.reviewed_by) : undefined,
-            reviewComment: row.review_comment ? String(row.review_comment) : undefined,
-            createdAt: String(row.created_at),
-            reviewedAt: row.reviewed_at ? String(row.reviewed_at) : undefined,
-          })),
-        );
-        if (accountsResult.error || contactsResult.error) {
-          setRecordsLoadError(
-            "Company and contact records could not load. Check the Phase 1 database migration and Row Level Security policies, then reload.",
-          );
-        } else {
-          setRecordsLoadError(null);
-          setAccountRecords(
-            ((accountsResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow),
-          );
-          setContactRecords(
-            ((contactsResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow),
-          );
+      if (activeRequest) return;
+      activeRequest = true;
+      if (!didLoad) setIsLoading(true);
+      try {
+        const supabase = getSupabaseClient();
+        // Sub-users load only their own deals; RLS enforces the same rule
+        // server-side — the explicit filter just narrows the payload.
+        const scopeToSelf = membershipRole === "sales_rep" && Boolean(userId);
+        let opportunitiesQuery = supabase
+          .from("opportunities")
+          .select("*")
+          .eq("organization_id", organizationId);
+        if (scopeToSelf) {
+          opportunitiesQuery = opportunitiesQuery.eq("owner_id", userId as string);
         }
-        const memberRows = ((membersResult.data ?? []) as { user_id: string }[]) ?? [];
-        if (memberRows.length) {
-          const profilesResult = await supabase
-            .from("profiles")
-            .select("id, full_name")
-            .in("id", memberRows.map((row) => row.user_id));
-          if (!profilesResult.error && mounted) {
-            const namesById = new Map(
-              ((profilesResult.data ?? []) as { id: string; full_name: string | null }[]).map(
-                (profile) => [profile.id, profile.full_name?.trim() ?? ""],
-              ),
+        // Sentinel UUID keeps the query valid while userId is still null;
+        // it never matches a real row.
+        const targetUserId = userId ?? "00000000-0000-0000-0000-000000000000";
+        const [opportunitiesResult, activitiesResult, targetResult, deletionResult, accountsResult, contactsResult, membersResult] = await Promise.all([
+          opportunitiesQuery.order("created_at", { ascending: false }),
+          supabase.from("activities").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }),
+          supabase
+            .from("sales_targets")
+            .select("target_amount, period")
+            .eq("organization_id", organizationId)
+            .eq("user_id", targetUserId)
+            .maybeSingle(),
+          // Phase 5: owners get the approvals queue; sub-users get their own
+          // request statuses ("Deletion pending" badge). RLS narrows rows.
+          supabase
+            .from("deletion_requests")
+            .select(
+              "id, opportunity_id, requested_by, reason, status, reviewed_by, review_comment, created_at, reviewed_at",
+            )
+            .eq("organization_id", organizationId)
+            .order("created_at", { ascending: false }),
+          // Phase 1: shared account/contact records — RLS scopes them to the org.
+          supabase.from("accounts").select("*").eq("organization_id", organizationId).order("name"),
+          supabase.from("contacts").select("*").eq("organization_id", organizationId).order("full_name"),
+          // Eligible owners for imports/assignment (RLS: reps see themselves only).
+          supabase
+            .from("organization_members")
+            .select("user_id, status")
+            .eq("organization_id", organizationId)
+            .eq("status", "active"),
+        ]);
+        if (!mounted) return;
+        if (opportunitiesResult.error || activitiesResult.error) {
+          setLoadError("Could not load organization data. Check your connection and Row Level Security policies, then reload.");
+          if (!didLoad) {
+            toast({ title: "Could not load organization data.", description: "Check your Supabase tables and Row Level Security policies.", variant: "destructive" });
+          }
+        } else {
+          setLoadError(null);
+          const loadedOpportunities = (opportunitiesResult.data ?? []).map((row) =>
+            fromOpportunityRow(row as Record<string, unknown>),
+          );
+          const companyNameById = new Map(loadedOpportunities.map((o) => [o.id, o.company]));
+          setOpportunities(loadedOpportunities);
+          setActivities((activitiesResult.data ?? []).map((row) => fromActivityRow(row as Record<string, unknown>)));
+          setDeletionRequests(
+            ((deletionResult.data ?? []) as Record<string, unknown>[]).map((row) => ({
+              id: String(row.id),
+              opportunityId: String(row.opportunity_id),
+              opportunityCompany: companyNameById.get(String(row.opportunity_id)) ?? "Opportunity",
+              requestedBy: String(row.requested_by),
+              reason: String(row.reason ?? ""),
+              status: String(row.status ?? "pending") as DeletionRequest["status"],
+              reviewedBy: row.reviewed_by ? String(row.reviewed_by) : undefined,
+              reviewComment: row.review_comment ? String(row.review_comment) : undefined,
+              createdAt: String(row.created_at),
+              reviewedAt: row.reviewed_at ? String(row.reviewed_at) : undefined,
+            })),
+          );
+          if (accountsResult.error || contactsResult.error) {
+            setRecordsLoadError(
+              "Company and contact records could not load. Check the Phase 1 database migration and Row Level Security policies, then reload.",
             );
-            setMemberNames(
-              memberRows.map((row) => ({
-                userId: row.user_id,
-                fullName: namesById.get(row.user_id) || displayName || "Team member",
-              })),
+          } else {
+            setRecordsLoadError(null);
+            setAccountRecords(
+              ((accountsResult.data ?? []) as Record<string, unknown>[]).map(fromAccountRow),
+            );
+            setContactRecords(
+              ((contactsResult.data ?? []) as Record<string, unknown>[]).map(fromContactRow),
             );
           }
-        } else if (userId && displayName) {
-          setMemberNames([{ userId, fullName: displayName }]);
+          const memberRows = ((membersResult.data ?? []) as { user_id: string }[]) ?? [];
+          if (memberRows.length) {
+            const profilesResult = await supabase
+              .from("profiles")
+              .select("id, full_name")
+              .in("id", memberRows.map((row) => row.user_id));
+            if (!profilesResult.error && mounted) {
+              const namesById = new Map(
+                ((profilesResult.data ?? []) as { id: string; full_name: string | null }[]).map(
+                  (profile) => [profile.id, profile.full_name?.trim() ?? ""],
+                ),
+              );
+              setMemberNames(
+                memberRows.map((row) => ({
+                  userId: row.user_id,
+                  fullName: namesById.get(row.user_id) || displayName || "Team member",
+                })),
+              );
+            }
+          } else if (userId && displayName) {
+            setMemberNames([{ userId, fullName: displayName }]);
+          }
         }
+        if (!targetResult.error) {
+          setPersonalTarget(
+            targetResult.data
+              ? { amount: Number(targetResult.data.target_amount ?? 0), period: String(targetResult.data.period ?? "monthly") }
+              : null,
+          );
+        }
+      } catch (error) {
+        if (mounted) {
+          setLoadError("Could not refresh organization data. Check your connection and try again.");
+          if (!didLoad) {
+            toast({
+              title: "Could not load organization data.",
+              description: error instanceof Error ? error.message : "Check your connection and try again.",
+              variant: "destructive",
+            });
+          }
+        }
+      } finally {
+        didLoad = true;
+        activeRequest = false;
+        if (mounted) setIsLoading(false);
       }
-      if (!targetResult.error) {
-        setPersonalTarget(
-          targetResult.data
-            ? { amount: Number(targetResult.data.target_amount ?? 0), period: String(targetResult.data.period ?? "monthly") }
-            : null,
-        );
-      }
-      setIsLoading(false);
     }
 
     void loadWorkspaceData();
+    const refreshTimer = window.setInterval(() => void loadWorkspaceData(), 30_000);
     return () => {
       mounted = false;
+      window.clearInterval(refreshTimer);
     };
   }, [displayName, isAuthenticated, isReady, organizationId, membershipRole, userId]);
 
@@ -803,7 +830,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
           next_step: activity.nextStep ?? null,
           due_date: activity.dueDate ?? null,
         })
-        .select("id, created_at")
+        .select("*")
         .single();
       if (error || !data) {
         toast({ title: "Activity could not be saved.", description: error?.message, variant: "destructive" });
@@ -815,6 +842,8 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
           id: String(data.id),
           time: data.created_at ? new Date(data.created_at).toLocaleString() : "Just now",
           createdAt: data.created_at ? String(data.created_at) : new Date().toISOString(),
+          createdBy: data.created_by ? String(data.created_by) : undefined,
+          createdByName: data.created_by_name ? String(data.created_by_name) : undefined,
         },
         ...current,
       ]);
@@ -973,11 +1002,21 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
           return false;
         }
       }
+      const ownerId = memberNames.find((member) => member.fullName === draft.owner)?.userId
+        ?? (draft.owner === displayName ? userId : null);
+      if (!ownerId) {
+        toast({
+          title: "Opportunity could not be created.",
+          description: "The selected owner is no longer an active member. Refresh the workspace and try again.",
+          variant: "destructive",
+        });
+        return false;
+      }
       const id = crypto.randomUUID();
       const opportunity = draftToOpportunity(draft, TODAY, id);
       const { data, error } = await getSupabaseClient()
         .from("opportunities")
-        .insert(toOpportunityRow(opportunity, activeOrganizationId, false))
+        .insert({ ...toOpportunityRow(opportunity, activeOrganizationId, false), owner_id: ownerId })
         .select()
         .single();
       if (error || !data) {
@@ -1055,7 +1094,26 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       setCreateOpen(false);
       return true;
     },
-    [pushActivity, resolveAccountContact, resolveOrganization, organizationId],
+    [displayName, memberNames, pushActivity, resolveAccountContact, resolveOrganization, organizationId, userId],
+  );
+
+  const checkDuplicateOpportunity = React.useCallback(
+    async (draft: OpportunityDraft): Promise<boolean> => {
+      if (!organizationId) {
+        throw new Error("Your organization is still loading. Refresh the workspace and try again.");
+      }
+      const { data, error } = await getSupabaseClient().rpc("opportunity_duplicate_exists", {
+        target_organization_id: organizationId,
+        target_company: draft.company.trim(),
+        target_value: Number(draft.value.replace(/[^0-9.]/g, "")),
+        target_expected_close_date: draft.expectedCloseDate,
+      });
+      if (error) {
+        throw new Error(`Could not check for an existing deal: ${error.message}`);
+      }
+      return data === true;
+    },
+    [organizationId],
   );
 
   const updateOpportunity = React.useCallback(
@@ -1932,9 +1990,9 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
   /** Active members (plus the signed-in user) eligible to own imported deals. */
   const eligibleOwners = React.useMemo(() => {
     const names = new Set<string>();
+    if (displayName) names.add(displayName);
     for (const member of memberNames) if (member.fullName) names.add(member.fullName);
     for (const name of organizationOwnerNames) names.add(name);
-    if (displayName) names.add(displayName);
     return [...names];
   }, [displayName, memberNames, organizationOwnerNames]);
 
@@ -1945,7 +2003,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     stages: dataset.stages,
     monthlyRevenue,
     kanbanStages: KANBAN_STAGES,
-    ownerNames: organizationOwnerNames.length ? organizationOwnerNames : configuredOwnerNames,
+    ownerNames: eligibleOwners.length ? eligibleOwners : configuredOwnerNames,
     today: TODAY,
     isLoading,
     loadError,
@@ -2011,6 +2069,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     closeEditDialog,
 
     createOpportunity,
+    checkDuplicateOpportunity,
     updateOpportunity,
     moveStage,
     recordOpportunityPayment,

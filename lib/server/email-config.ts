@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type EmailProvider = "smtp" | "resend";
-export type SmtpEncryption = "ssl" | "starttls" | "none";
+export type SmtpEncryption = "ssl" | "starttls";
 
 export interface OrganizationEmailSettings {
   provider: EmailProvider | null;
@@ -45,8 +45,13 @@ export function decryptEmailSecret(value: string): string {
   }
   const key = encryptionKey();
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivValue, "base64"));
-    decipher.setAuthTag(Buffer.from(tagValue, "base64"));
+    const iv = Buffer.from(ivValue, "base64");
+    const tag = Buffer.from(tagValue, "base64");
+    if (iv.length !== 12 || tag.length !== 16) {
+      throw new Error("Stored email credentials have an invalid IV or authentication tag length.");
+    }
+    const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     return Buffer.concat([
       decipher.update(Buffer.from(ciphertextValue, "base64")),
       decipher.final(),
@@ -75,10 +80,7 @@ export function getStoredEmailSettings(value: unknown): OrganizationEmailSetting
     provider: settings.provider === "smtp" || settings.provider === "resend" ? settings.provider : null,
     smtpHost: typeof settings.smtpHost === "string" ? settings.smtpHost : "",
     smtpPort: Number.isInteger(settings.smtpPort) ? Number(settings.smtpPort) : 587,
-    smtpEncryption:
-      settings.smtpEncryption === "ssl" || settings.smtpEncryption === "none"
-        ? settings.smtpEncryption
-        : "starttls",
+    smtpEncryption: settings.smtpEncryption === "ssl" ? "ssl" : "starttls",
     smtpUser: typeof settings.smtpUser === "string" ? settings.smtpUser : "",
     smtpPasswordCipher: typeof settings.smtpPasswordCipher === "string" ? settings.smtpPasswordCipher : undefined,
     resendApiKeyCipher: typeof settings.resendApiKeyCipher === "string" ? settings.resendApiKeyCipher : undefined,

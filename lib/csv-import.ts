@@ -369,9 +369,10 @@ export interface ExistingDealRef {
 export interface DuplicateMatch {
   existingId?: string;
   earlierRowIndex?: number;
+  organizationMatch?: boolean;
 }
 
-function duplicateKey(company: string, value: number, expectedCloseDate: string): string {
+export function duplicateKey(company: string, value: number, expectedCloseDate: string): string {
   return `${company.trim().toLowerCase()}|${value}|${expectedCloseDate}`;
 }
 

@@ -6,6 +6,15 @@ import { getAdminClient } from "@/lib/server/supabase-admin";
 export interface OwnerContext {
   userId: string;
   email: string | null;
+  role: string;
+}
+
+export function canEmailOpportunity(
+  role: string,
+  userId: string,
+  opportunityOwnerId: string | null,
+): boolean {
+  return role === "owner" || (Boolean(opportunityOwnerId) && opportunityOwnerId === userId);
 }
 
 export function getBearerToken(request: Request): string | null {
@@ -63,6 +72,7 @@ async function requireMembership(
     owner: {
       userId: userData.user.id,
       email: userData.user.email ?? null,
+      role: membership.role,
     },
     admin,
   };
