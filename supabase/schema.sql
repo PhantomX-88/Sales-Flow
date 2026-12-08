@@ -757,6 +757,7 @@ revoke all on function public.save_organization_setup(uuid, text, text, text, te
 revoke all on function public.is_organization_tag_available(text, uuid) from public, anon;
 grant execute on function public.is_organization_tag_available(text, uuid) to authenticated;
 grant execute on function public.save_organization_setup(uuid, text, text, text, text, integer, numeric, text, text, integer, numeric, text, text[], text, text, text, text, text, text, integer, text, text, text, boolean) to authenticated;
+notify pgrst, 'reload schema';
 
 create or replace function public.update_organization_fx_rate(
   target_organization_id uuid,

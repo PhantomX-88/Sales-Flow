@@ -331,7 +331,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setup_smtp_from: null,
       setup_smtp_secure: true,
     });
-    if (error || !data) return { organizationId: null, error: error?.message ?? "Organization setup did not return an ID." };
+    if (error || !data) {
+      if (error?.code === "PGRST202") {
+        return {
+          organizationId: null,
+          error: "Workspace setup is temporarily unavailable. The database onboarding migration needs to be applied.",
+        };
+      }
+      return {
+        organizationId: null,
+        error: error?.message ?? "Organization setup did not return an ID.",
+      };
+    }
 
     const savedOrganizationId = String(data);
     setOrganizationId(savedOrganizationId);

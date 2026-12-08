@@ -106,3 +106,15 @@ test("identity values use NFC normalization before auth and invitations", () => 
   assert.equal(normalizeIdentityText("  Jose\u0301  "), "José");
   assert.equal(normalizeIdentityText("José").normalize("NFC"), "José");
 });
+
+test("onboarding RPC migration recreates the exact app signature and reloads PostgREST", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(
+    path.join(testDir, "..", "supabase", "patch-12-onboarding-rpc.sql"),
+    "utf8",
+  );
+  assert.equal(migration.includes("create or replace function public.save_organization_setup("), true);
+  assert.equal(migration.includes("setup_smtp_secure boolean"), true);
+  assert.equal(migration.includes("notify pgrst, 'reload schema';"), true);
+  assert.equal(migration.includes("setup_organization_id uuid"), true);
+});
