@@ -118,3 +118,15 @@ test("onboarding RPC migration recreates the exact app signature and reloads Pos
   assert.equal(migration.includes("notify pgrst, 'reload schema';"), true);
   assert.equal(migration.includes("setup_organization_id uuid"), true);
 });
+
+test("landing page does not redirect authenticated or unauthenticated visitors", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const landingPage = readFileSync(
+    path.join(testDir, "..", "components", "marketing", "landing-page.tsx"),
+    "utf8",
+  );
+  assert.equal(landingPage.includes("router.replace"), false);
+  assert.equal(landingPage.includes("useAuth"), false);
+  assert.equal(landingPage.includes('href="/signup"'), true);
+  assert.equal(landingPage.includes('href="/login"'), true);
+});

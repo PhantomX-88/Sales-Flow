@@ -2,10 +2,7 @@
 
 import { ArrowRight, BarChart3, KanbanSquare, ListChecks, Target } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 
-import { useAuth } from "@/components/auth/auth-provider";
 import { FollowUpPreview, PipelinePreview } from "@/components/marketing/dashboard-preview";
 import { Button } from "@/components/ui/button";
 
@@ -73,16 +70,6 @@ const FAQS = [
 ] as const;
 
 export function LandingPage() {
-  const router = useRouter();
-  const { isAuthenticated, isReady, organizationId, organization } = useAuth();
-
-  // Signed-in visitors belong in the app, not on the marketing page.
-  useEffect(() => {
-    if (isReady && isAuthenticated) {
-      router.replace(organizationId && organization?.onboardingCompleted ? "/dashboard" : "/onboarding");
-    }
-  }, [isAuthenticated, isReady, organization?.onboardingCompleted, organizationId, router]);
-
   return (
     <div className="min-h-screen bg-background text-foreground">
       <a
