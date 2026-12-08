@@ -10,6 +10,7 @@ const { buildCsv } = require("../lib/utils.ts");
 const { resolveSiteUrl } = require("../lib/server/mailer.ts");
 const { canEmailOpportunity } = require("../lib/server/auth.ts");
 const { scopeCustomerRecords } = require("../lib/metrics.ts");
+const { normalizeIdentityEmail, normalizeIdentityText } = require("../lib/identity.ts");
 
 test("CSV exports neutralize formula-like strings and preserve numeric values", () => {
   assert.equal(
@@ -98,4 +99,10 @@ test("customer RLS migration requires active membership on creator and owner bra
   assert.equal((migration.match(/and status = 'active'/g) ?? []).length >= 12, true);
   assert.equal(migration.includes("or created_by = (select auth.uid())"), false);
   assert.equal(migration.includes("and created_by = (select auth.uid())"), true);
+});
+
+test("identity values use NFC normalization before auth and invitations", () => {
+  assert.equal(normalizeIdentityEmail("  TéST@Example.COM  "), "tést@example.com");
+  assert.equal(normalizeIdentityText("  Jose\u0301  "), "José");
+  assert.equal(normalizeIdentityText("José").normalize("NFC"), "José");
 });

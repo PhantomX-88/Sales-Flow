@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
+import { normalizeIdentityEmail, normalizeIdentityText } from "@/lib/identity";
 import type { OrganizationBankDetails, OrganizationFxSettings } from "@/lib/types";
 
 interface AuthContextValue {
@@ -233,7 +234,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = React.useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizeIdentityEmail(email),
+      password,
+    });
     if (error || !data.user) return error?.message ?? "Sign-in did not return a user.";
 
     const membership = await resolveOrganization();
@@ -243,11 +247,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = React.useCallback(async (fullName: string, email: string, password: string, emailRedirectTo?: string) => {
     const { data, error } = await getSupabaseClient().auth.signUp({
-      email,
+      email: normalizeIdentityEmail(email),
       password,
       options: {
         ...(emailRedirectTo ? { emailRedirectTo } : {}),
-        data: { full_name: fullName },
+        data: { full_name: normalizeIdentityText(fullName) },
       },
     });
     if (data.session?.user) {
@@ -265,7 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const sendPasswordReset = React.useCallback(async (email: string) => {
-    const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
+    const { error } = await getSupabaseClient().auth.resetPasswordForEmail(normalizeIdentityEmail(email), {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     return error?.message ?? null;
@@ -274,7 +278,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resendConfirmation = React.useCallback(async (email: string, emailRedirectTo?: string) => {
     const { error } = await getSupabaseClient().auth.resend({
       type: "signup",
-      email,
+      email: normalizeIdentityEmail(email),
       options: emailRedirectTo ? { emailRedirectTo } : undefined,
     });
     return error?.message ?? null;

@@ -2,6 +2,7 @@ import { jsonError } from "@/lib/server/http";
 import { requireActiveOwner } from "@/lib/server/auth";
 import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
+import { normalizeIdentityEmail } from "@/lib/identity";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TARGET_PERIODS = ["monthly", "quarterly", "annual"];
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
       siteUrlError = error instanceof Error ? error.message : "SITE_URL is not configured.";
     }
 
-    const email = String(body.email ?? "").trim().toLowerCase();
+    const email = normalizeIdentityEmail(String(body.email ?? ""));
     if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
       return jsonError("Enter a valid email address.", 400);
     }
