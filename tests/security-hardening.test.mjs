@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 const require = createRequire(import.meta.url);
 const { buildCsv } = require("../lib/utils.ts");
@@ -84,4 +87,15 @@ test("sub-users only receive customer records linked to their own opportunities"
 
   assert.deepEqual(scoped.accounts.map((account) => account.name), ["Own Customer"]);
   assert.deepEqual(scoped.contacts.map((contact) => contact.fullName), ["Own Contact"]);
+});
+
+test("customer RLS migration requires active membership on creator and owner branches", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(
+    path.join(testDir, "..", "supabase", "patch-11-active-member-customer-policies.sql"),
+    "utf8",
+  );
+  assert.equal((migration.match(/and status = 'active'/g) ?? []).length >= 12, true);
+  assert.equal(migration.includes("or created_by = (select auth.uid())"), false);
+  assert.equal(migration.includes("and created_by = (select auth.uid())"), true);
 });

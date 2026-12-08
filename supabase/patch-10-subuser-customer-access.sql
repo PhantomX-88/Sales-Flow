@@ -17,13 +17,27 @@ create policy accounts_select on public.accounts
         and status = 'active'
         and role in ('owner', 'admin', 'sales_manager', 'viewer')
     )
-    or created_by = (select auth.uid())
+    or (
+      exists (
+        select 1 from public.organization_members
+        where organization_id = accounts.organization_id
+          and user_id = (select auth.uid())
+          and status = 'active'
+      )
+      and created_by = (select auth.uid())
+    )
     or exists (
       select 1 from public.opportunities
       where organization_id = accounts.organization_id
         and account_id = accounts.id
         and owner_id = (select auth.uid())
         and deleted_at is null
+        and exists (
+          select 1 from public.organization_members
+          where organization_id = accounts.organization_id
+            and user_id = (select auth.uid())
+            and status = 'active'
+        )
     )
   );
 
@@ -40,13 +54,27 @@ create policy accounts_update on public.accounts
         and status = 'active'
         and role in ('owner', 'admin', 'sales_manager')
     )
-    or created_by = (select auth.uid())
+    or (
+      exists (
+        select 1 from public.organization_members
+        where organization_id = accounts.organization_id
+          and user_id = (select auth.uid())
+          and status = 'active'
+      )
+      and created_by = (select auth.uid())
+    )
     or exists (
       select 1 from public.opportunities
       where organization_id = accounts.organization_id
         and account_id = accounts.id
         and owner_id = (select auth.uid())
         and deleted_at is null
+        and exists (
+          select 1 from public.organization_members
+          where organization_id = accounts.organization_id
+            and user_id = (select auth.uid())
+            and status = 'active'
+        )
     )
   )
   with check (public.is_organization_member(organization_id));
@@ -76,13 +104,27 @@ create policy contacts_select on public.contacts
         and status = 'active'
         and role in ('owner', 'admin', 'sales_manager', 'viewer')
     )
-    or created_by = (select auth.uid())
+    or (
+      exists (
+        select 1 from public.organization_members
+        where organization_id = contacts.organization_id
+          and user_id = (select auth.uid())
+          and status = 'active'
+      )
+      and created_by = (select auth.uid())
+    )
     or exists (
       select 1 from public.opportunities
       where organization_id = contacts.organization_id
         and (contact_id = contacts.id or account_id = contacts.account_id)
         and owner_id = (select auth.uid())
         and deleted_at is null
+        and exists (
+          select 1 from public.organization_members
+          where organization_id = contacts.organization_id
+            and user_id = (select auth.uid())
+            and status = 'active'
+        )
     )
   );
 
@@ -99,13 +141,27 @@ create policy contacts_update on public.contacts
         and status = 'active'
         and role in ('owner', 'admin', 'sales_manager')
     )
-    or created_by = (select auth.uid())
+    or (
+      exists (
+        select 1 from public.organization_members
+        where organization_id = contacts.organization_id
+          and user_id = (select auth.uid())
+          and status = 'active'
+      )
+      and created_by = (select auth.uid())
+    )
     or exists (
       select 1 from public.opportunities
       where organization_id = contacts.organization_id
         and (contact_id = contacts.id or account_id = contacts.account_id)
         and owner_id = (select auth.uid())
         and deleted_at is null
+        and exists (
+          select 1 from public.organization_members
+          where organization_id = contacts.organization_id
+            and user_id = (select auth.uid())
+            and status = 'active'
+        )
     )
   )
   with check (public.is_organization_member(organization_id));
