@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { callTeamRoute } from "@/lib/team-api";
 
 const INDUSTRIES = [
   "Technology",
@@ -75,6 +76,7 @@ export function OrganizationSetupForm({
   const [pending, setPending] = React.useState(false);
   const [tagStatus, setTagStatus] = React.useState<"idle" | "checking" | "available" | "taken" | "invalid" | "error">("idle");
   const [error, setError] = React.useState<string | null>(null);
+  const [inviteRows, setInviteRows] = React.useState<{ email: string; role: "admin" | "sales_rep" }[]>([]);
   const tag = setup.tag.trim().toLowerCase();
   const tagValid = /^[a-z0-9-]{3,20}$/.test(tag);
 
@@ -127,11 +129,31 @@ export function OrganizationSetupForm({
       { ...payload, tag: organizationTag, enabledFeatures: payload.enabledFeatures ?? [] },
       initial?.id,
     );
-    setPending(false);
     if (result.error || !result.organizationId) {
+      setPending(false);
       setError(result.error ?? "Organization setup could not be saved.");
       return;
     }
+
+    if (!settingsMode) {
+      const validInvites = inviteRows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()));
+      for (const invite of validInvites) {
+        try {
+          await callTeamRoute("/api/team/invite", {
+            organizationId: result.organizationId,
+            email: invite.email.trim().toLowerCase(),
+            fullName: "",
+            personalTarget: 0,
+            targetPeriod: "monthly",
+            skipEmail: true,
+          });
+        } catch {
+          // Optional invites must not block onboarding completion.
+        }
+      }
+    }
+
+    setPending(false);
     onComplete?.(result.organizationId);
   }
 
@@ -298,6 +320,60 @@ export function OrganizationSetupForm({
             </>
           ) : null}
         </div>
+      ) : null}
+
+      {!settingsMode ? (
+        <section className="space-y-3 border-t border-border pt-5">
+          <div>
+            <h3 className="text-sm font-semibold">Invite team members (optional)</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Add emails now. Choose admin or sales rep for each. You can skip this and invite later.</p>
+          </div>
+          <div className="space-y-2">
+            {inviteRows.map((row, index) => (
+              <div key={index} className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="email"
+                  placeholder="teammate@company.com"
+                  value={row.email}
+                  onChange={(event) => {
+                    const next = [...inviteRows];
+                    next[index] = { ...next[index], email: event.target.value };
+                    setInviteRows(next);
+                  }}
+                  className="flex-1"
+                />
+                <select
+                  className={selectClass}
+                  value={row.role}
+                  onChange={(event) => {
+                    const next = [...inviteRows];
+                    next[index] = { ...next[index], role: event.target.value as "admin" | "sales_rep" };
+                    setInviteRows(next);
+                  }}
+                >
+                  <option value="admin">Admin</option>
+                  <option value="sales_rep">Sales rep</option>
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setInviteRows(inviteRows.filter((_, i) => i !== index))}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setInviteRows([...inviteRows, { email: "", role: "sales_rep" }])}
+            >
+              Add email
+            </Button>
+          </div>
+        </section>
       ) : null}
 
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}

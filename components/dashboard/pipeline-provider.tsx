@@ -428,11 +428,6 @@ function fromContactRow(row: Record<string, unknown>): ContactRecord {
 export function PipelineProvider({ children }: { children: React.ReactNode }) {
   const { displayName, isAuthenticated, isReady, organizationId, organization, membershipRole, userId, resolveOrganization } = useAuth();
   const currency: OrganizationCurrency = organization?.currency ?? "USD";
-  const organizationOwners = React.useMemo(
-    () => displayName ? [{ id: "current-user", name: displayName, role: "Member", initials: displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() }] : [],
-    [displayName],
-  );
-  const organizationOwnerNames = organizationOwners.map((owner) => owner.name);
   const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
   const [activities, setActivities] = React.useState<Activity[]>([]);
   const [deletionRequests, setDeletionRequests] = React.useState<DeletionRequest[]>([]);
@@ -442,6 +437,25 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
   const [accountRecords, setAccountRecords] = React.useState<AccountRecord[]>([]);
   const [contactRecords, setContactRecords] = React.useState<ContactRecord[]>([]);
   const [memberNames, setMemberNames] = React.useState<{ userId: string; fullName: string }[]>([]);
+  const organizationOwners = React.useMemo(
+    () => {
+      const owners: { id: string; name: string; role: string; initials: string }[] = [];
+      const seen = new Set<string>();
+      if (displayName) {
+        owners.push({ id: "current-user", name: displayName, role: "Member", initials: displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() });
+        seen.add(displayName);
+      }
+      for (const member of memberNames) {
+        if (member.fullName && !seen.has(member.fullName)) {
+          owners.push({ id: member.userId, name: member.fullName, role: "Member", initials: member.fullName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase() });
+          seen.add(member.fullName);
+        }
+      }
+      return owners;
+    },
+    [displayName, memberNames],
+  );
+  const organizationOwnerNames = React.useMemo(() => organizationOwners.map((owner) => owner.name), [organizationOwners]);
   const [logActivityIntent, setLogActivityIntent] = React.useState<string | null>(null);
   const [personalTarget, setPersonalTarget] = React.useState<{ amount: number; period: string } | null>(null);
 
@@ -1026,58 +1040,32 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       const id = crypto.randomUUID();
+      let links: { accountId?: string; contactId?: string } | null = null;
+      try {
+        links = await resolveAccountContact(draft, activeOrganizationId);
+      } catch (error) {
+        toast({
+          title: "CRM linking failed.",
+          description: error instanceof Error ? error.message : "The account/contact records could not be checked.",
+          variant: "destructive",
+        });
+      }
       const opportunity = draftToOpportunity(draft, TODAY, id);
+      if (links) {
+        opportunity.accountId = links.accountId ?? opportunity.accountId;
+        opportunity.contactId = links.contactId ?? opportunity.contactId;
+      }
       const { data, error } = await getSupabaseClient()
         .from("opportunities")
-        .insert({ ...toOpportunityRow(opportunity, activeOrganizationId, false), owner_id: ownerId })
+        .insert({ ...toOpportunityRow(opportunity, activeOrganizationId), owner_id: ownerId })
         .select()
         .single();
       if (error || !data) {
         toast({ title: "Opportunity could not be created.", description: error?.message, variant: "destructive" });
         return false;
       }
-      let savedOpportunity = fromOpportunityRow(data as Record<string, unknown>);
-      let links: { accountId?: string; contactId?: string } | null = null;
-      try {
-        links = await resolveAccountContact(draft, activeOrganizationId);
-      } catch (error) {
-        toast({
-          title: "Opportunity created, but CRM linking failed.",
-          description: error instanceof Error ? error.message : "The account/contact records could not be checked.",
-          variant: "destructive",
-        });
-      }
-      let crmLinksSaved = false;
-      if (links) {
-        try {
-          const { data: linked, error: linkError } = await getSupabaseClient()
-            .from("opportunities")
-            .update({
-              account_id: links.accountId ?? null,
-              contact_id: links.contactId ?? null,
-            })
-            .eq("id", id)
-            .eq("organization_id", activeOrganizationId)
-            .select()
-            .maybeSingle();
-          if (linkError || !linked) {
-            toast({
-              title: "Opportunity created, but CRM links could not be saved.",
-              description: linkError?.message ?? "The account/contact links were not returned. You can edit the deal to retry.",
-              variant: "destructive",
-            });
-          } else {
-            savedOpportunity = fromOpportunityRow(linked as Record<string, unknown>);
-            crmLinksSaved = true;
-          }
-        } catch (error) {
-          toast({
-            title: "Opportunity created, but CRM links could not be saved.",
-            description: error instanceof Error ? error.message : "You can edit the deal to retry.",
-            variant: "destructive",
-          });
-        }
-      }
+      const savedOpportunity = fromOpportunityRow(data as Record<string, unknown>);
+      const crmLinksSaved = links !== null;
       setOpportunities((current) => [savedOpportunity, ...current]);
       try {
         await pushActivity({
@@ -1140,8 +1128,8 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
 
       const previousStage = existing.stage;
       const links = await resolveAccountContact(draft, organizationId);
-      if (!links) return false;
-      const updated = draftToOpportunity({ ...draft, ...links }, TODAY, id, existing);
+      const resolvedDraft = links ? { ...draft, ...links } : draft;
+      const updated = draftToOpportunity(resolvedDraft, TODAY, id, existing);
       const stageChanged = updated.stage !== previousStage;
       const { data: saved, error } = await getSupabaseClient()
         .from("opportunities")
@@ -2008,6 +1996,10 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     for (const name of organizationOwnerNames) names.add(name);
     return [...names];
   }, [displayName, memberNames, organizationOwnerNames]);
+  const ownerNames = React.useMemo(
+    () => (eligibleOwners.length ? eligibleOwners : configuredOwnerNames),
+    [eligibleOwners],
+  );
 
   const value: PipelineContextValue = {
     metadata: { ...dataset.metadata, currency },
@@ -2016,7 +2008,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     stages: dataset.stages,
     monthlyRevenue,
     kanbanStages: KANBAN_STAGES,
-    ownerNames: eligibleOwners.length ? eligibleOwners : configuredOwnerNames,
+    ownerNames,
     today: TODAY,
     isLoading,
     loadError,

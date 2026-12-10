@@ -87,14 +87,14 @@ export function PipelineFunnel({ className }: { className?: string }) {
                         className={cn(
                           "flex h-full items-center rounded-md px-2 text-2xs font-semibold text-white transition-all duration-300",
                           index === 0
-                            ? "fill-primary"
+                            ? "bg-primary"
                             : index === 1
-                              ? "fill-sky-400"
+                              ? "bg-sky-400"
                               : index === 2
-                                ? "fill-blue-600"
+                                ? "bg-blue-600"
                                 : index === 3
-                                  ? "fill-indigo-600"
-                                  : "fill-success",
+                                  ? "bg-indigo-600"
+                                  : "bg-success",
                         )}
                         style={{ width: `${width}%` }}
                       >
@@ -112,10 +112,6 @@ export function PipelineFunnel({ className }: { className?: string }) {
         })}
       </div>
 
-      <div className="border-t border-border px-5 py-3 text-2xs text-muted-foreground">
-        Counts reflect where deals are today. SalesFlow does not track when deals entered a stage,
-        so no historical conversion is shown.
-      </div>
     </Card>
   );
 }
