@@ -23,6 +23,7 @@ import { TeamView } from "@/components/dashboard/team-view";
 import { Topbar } from "@/components/dashboard/topbar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getAuthenticatedDestination } from "@/lib/auth-routing";
 
 function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: "profile" | "email" }) {
   const { view } = usePipeline();
@@ -160,14 +161,19 @@ export function DashboardRoute({
   initialSettingsTab?: "profile" | "email";
 }) {
   const router = useRouter();
-  const { isAuthenticated, isReady, organizationId } = useAuth();
+  const { isAuthenticated, isReady, isOrganizationResolved, organizationId } = useAuth();
+  const authenticatedDestination = getAuthenticatedDestination({
+    isAuthenticated,
+    isOrganizationResolved,
+    organizationId,
+  });
 
   React.useEffect(() => {
     if (isReady && !isAuthenticated) router.replace("/");
-    if (isReady && isAuthenticated && !organizationId) router.replace("/onboarding");
-  }, [isAuthenticated, isReady, organizationId, router]);
+    if (isReady && authenticatedDestination === "/onboarding") router.replace("/onboarding");
+  }, [authenticatedDestination, isAuthenticated, isReady, router]);
 
-  if (!isReady || !isAuthenticated || !organizationId) {
+  if (!isReady || !isAuthenticated || !isOrganizationResolved || !organizationId) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         Loading workspace…

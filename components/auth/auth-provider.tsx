@@ -9,6 +9,7 @@ import type { OrganizationBankDetails, OrganizationFxSettings } from "@/lib/type
 interface AuthContextValue {
   isAuthenticated: boolean;
   isReady: boolean;
+  isOrganizationResolved: boolean;
   configurationError: string | null;
   organizationId: string | null;
   organization: OrganizationProfile | null;
@@ -54,6 +55,7 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = React.useState(false);
   const [isReady, setIsReady] = React.useState(false);
+  const [isOrganizationResolved, setIsOrganizationResolved] = React.useState(false);
   const [configurationError, setConfigurationError] = React.useState<string | null>(null);
   const [organizationId, setOrganizationId] = React.useState<string | null>(null);
   const [organization, setOrganization] = React.useState<OrganizationProfile | null>(null);
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = React.useState<string | null>(null);
 
   const resolveOrganization = React.useCallback(async () => {
+    setIsOrganizationResolved(false);
     try {
       const supabase = getSupabaseClient();
       const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -157,6 +160,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         organizationId: null,
         error: error instanceof Error ? error.message : "Could not load your organization.",
       };
+    } finally {
+      setIsOrganizationResolved(true);
     }
   }, []);
 
@@ -209,6 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       if (event === "SIGNED_OUT") {
         setIsAuthenticated(false);
+        setIsOrganizationResolved(false);
         setOrganizationId(null);
         setOrganization(null);
         setMembershipRole(null);
@@ -260,6 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setOrganizationId(null);
       setOrganization(null);
       setMembershipRole(null);
+      setIsOrganizationResolved(true);
       setIsAuthenticated(true);
     }
     return {
@@ -357,6 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         isAuthenticated,
         isReady,
+        isOrganizationResolved,
         configurationError,
         organizationId,
         organization,

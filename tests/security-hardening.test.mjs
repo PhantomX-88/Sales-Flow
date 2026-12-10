@@ -11,6 +11,7 @@ const { resolveSiteUrl } = require("../lib/server/mailer.ts");
 const { canEmailOpportunity } = require("../lib/server/auth.ts");
 const { scopeCustomerRecords } = require("../lib/metrics.ts");
 const { normalizeIdentityEmail, normalizeIdentityText } = require("../lib/identity.ts");
+const { getAuthenticatedDestination } = require("../lib/auth-routing.ts");
 
 test("CSV exports neutralize formula-like strings and preserve numeric values", () => {
   assert.equal(
@@ -129,4 +130,22 @@ test("landing page does not redirect authenticated or unauthenticated visitors",
   assert.equal(landingPage.includes("useAuth"), false);
   assert.equal(landingPage.includes('href="/signup"'), true);
   assert.equal(landingPage.includes('href="/login"'), true);
+});
+
+test("login routing waits for organization resolution before choosing a destination", () => {
+  assert.equal(getAuthenticatedDestination({
+    isAuthenticated: true,
+    isOrganizationResolved: false,
+    organizationId: null,
+  }), null);
+  assert.equal(getAuthenticatedDestination({
+    isAuthenticated: true,
+    isOrganizationResolved: true,
+    organizationId: "org-1",
+  }), "/dashboard");
+  assert.equal(getAuthenticatedDestination({
+    isAuthenticated: true,
+    isOrganizationResolved: true,
+    organizationId: null,
+  }), "/onboarding");
 });

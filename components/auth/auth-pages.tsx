@@ -10,6 +10,7 @@ import { OrganizationSetupForm } from "@/components/auth/organization-setup-form
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getAuthenticatedDestination } from "@/lib/auth-routing";
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
@@ -62,15 +63,25 @@ function PasswordInput(props: React.ComponentProps<typeof Input>) {
 
 export function LoginPage() {
   const router = useRouter();
-  const { configurationError, isAuthenticated, isReady, signIn, organizationId } = useAuth();
+  const {
+    configurationError,
+    isAuthenticated,
+    isReady,
+    isOrganizationResolved,
+    signIn,
+    organizationId,
+  } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const authenticatedDestination = getAuthenticatedDestination({
+    isAuthenticated,
+    isOrganizationResolved,
+    organizationId,
+  });
 
   useEffect(() => {
-    if (isReady && isAuthenticated) {
-      router.replace(organizationId ? "/dashboard" : "/onboarding");
-    }
-  }, [isAuthenticated, isReady, organizationId, router]);
+    if (isReady && authenticatedDestination) router.replace(authenticatedDestination);
+  }, [authenticatedDestination, isReady, router]);
 
   if (!isReady || isAuthenticated) return null;
 
@@ -261,14 +272,25 @@ export function ResetPasswordPage() {
 
 export function OnboardingPage() {
   const router = useRouter();
-  const { isAuthenticated, isReady, organizationId, organization } = useAuth();
+  const {
+    isAuthenticated,
+    isReady,
+    isOrganizationResolved,
+    organizationId,
+    organization,
+  } = useAuth();
+  const authenticatedDestination = getAuthenticatedDestination({
+    isAuthenticated,
+    isOrganizationResolved,
+    organizationId,
+  });
 
   useEffect(() => {
     if (isReady && !isAuthenticated) router.replace("/signup");
-    if (isReady && organizationId) router.replace("/dashboard");
-  }, [isAuthenticated, isReady, organizationId, router]);
+    if (isReady && authenticatedDestination === "/dashboard") router.replace("/dashboard");
+  }, [authenticatedDestination, isAuthenticated, isReady, router]);
 
-  if (!isReady || !isAuthenticated || organizationId) return null;
+  if (!isReady || !isAuthenticated || !isOrganizationResolved || organizationId) return null;
 
   return (
     <AuthShell>
