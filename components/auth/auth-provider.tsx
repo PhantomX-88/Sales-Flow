@@ -63,8 +63,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [displayName, setDisplayName] = React.useState<string | null>(null);
   const [userId, setUserId] = React.useState<string | null>(null);
 
+  const resolvePromiseRef = React.useRef<Promise<{ organizationId: string | null; error: string | null }> | null>(null);
+
   const resolveOrganization = React.useCallback(async () => {
-    setIsOrganizationResolved(false);
+    if (resolvePromiseRef.current) return resolvePromiseRef.current;
+
+    const promise = (async () => {
+      setIsOrganizationResolved(false);
     try {
       const supabase = getSupabaseClient();
       const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -170,7 +175,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     } finally {
       setIsOrganizationResolved(true);
+      resolvePromiseRef.current = null;
     }
+    })();
+
+    resolvePromiseRef.current = promise;
+    return promise;
   }, []);
 
   React.useEffect(() => {
@@ -256,6 +266,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const membership = await resolveOrganization();
     if (membership.error) return { error: `Signed in, but could not load your organization: ${membership.error}`, organizationId: null };
+    if (!membership.organizationId) {
+      // Retry once: a transient empty result or stale session can leave an
+      // existing user without a resolved organization on the first pass.
+      const retry = await resolveOrganization();
+      if (retry.organizationId) return { error: null, organizationId: retry.organizationId };
+    }
     return { error: null, organizationId: membership.organizationId };
   }, [resolveOrganization]);
 
