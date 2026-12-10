@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { PublicInvoiceView, type PublicInvoiceData } from "@/components/invoices/public-invoice-view";
+import { summarizeInvoice } from "@/lib/invoice-view";
+import { isInvoiceLinkSigningConfigured, verifyInvoiceLinkToken } from "@/lib/server/invoice-links";
 import { getAdminClient } from "@/lib/server/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +33,23 @@ function getPaystackPaymentUrl() {
 
 export default async function PublicInvoicePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ t?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!UUID_PATTERN.test(id)) notFound();
+
+  // A raw invoice id must not open the page: customer contact and bank details
+  // need the signed token. Without a signing secret the page fails closed in
+  // production and stays open in development only.
+  const token = typeof query.t === "string" ? query.t : "";
+  if (isInvoiceLinkSigningConfigured()) {
+    if (!verifyInvoiceLinkToken(id, token)) notFound();
+  } else if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
 
   const supabase = getAdminClient();
   const { data: invoice, error: invoiceError } = await supabase
@@ -65,19 +79,15 @@ export default async function PublicInvoicePage({
   if (opportunityResult.error) throw new Error(`Could not load invoice client: ${opportunityResult.error.message}`);
   if (!organizationResult.data || !opportunityResult.data) notFound();
 
-  const invoiceSubtotal = Number(invoice.subtotal) || Number(invoice.amount);
-  const applyVat = Boolean(invoice.apply_vat);
-  const vatAmount = applyVat
-    ? Number(invoice.vat_amount) || Math.round((invoiceSubtotal * 0.075 + Number.EPSILON) * 100) / 100
-    : 0;
-  const totalDue = Number(invoice.total_amount) || Number(invoice.amount);
-  const amountPaid = Number(opportunityResult.data.amount_paid ?? 0);
-  const balanceRemaining = Math.max(totalDue - amountPaid, 0);
-  const status: PublicInvoiceData["status"] = balanceRemaining === 0
-    ? "Paid in Full"
-    : amountPaid > 0
-      ? "Installment Plan"
-      : "Approved";
+  const totals = summarizeInvoice({
+    amount: invoice.amount,
+    subtotal: invoice.subtotal,
+    applyVat: invoice.apply_vat,
+    vatAmount: invoice.vat_amount,
+    totalAmount: invoice.total_amount,
+    amountPaid: opportunityResult.data.amount_paid,
+  });
+  const status: PublicInvoiceData["status"] = totals.status;
 
   const data: PublicInvoiceData = {
     companyName: "Lakeside Tech",
@@ -91,13 +101,13 @@ export default async function PublicInvoicePage({
     status,
     description: invoice.description,
     quantity: 1,
-    unitRate: invoiceSubtotal,
-    subtotal: invoiceSubtotal,
-    applyVat,
-    vatAmount,
-    totalDue,
-    amountPaid: Math.min(amountPaid, totalDue),
-    balanceRemaining,
+    unitRate: totals.subtotal,
+    subtotal: totals.subtotal,
+    applyVat: totals.applyVat,
+    vatAmount: totals.vatAmount,
+    totalDue: totals.totalDue,
+    amountPaid: totals.amountPaid,
+    balanceRemaining: totals.balanceRemaining,
     currency: organizationResult.data.currency === "NGN" ? "NGN" : "USD",
     client: {
       company: opportunityResult.data.company ?? "",

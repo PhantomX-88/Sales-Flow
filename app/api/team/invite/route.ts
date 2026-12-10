@@ -1,6 +1,7 @@
 import { jsonError } from "@/lib/server/http";
 import { requireActiveOwner } from "@/lib/server/auth";
 import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
+import { checkRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
 import { normalizeIdentityEmail } from "@/lib/identity";
 
@@ -26,6 +27,12 @@ export async function POST(request: Request) {
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);
+
+    // Cheap per-user shield; the database invitation slots remain the hard cap.
+    const inviteLimit = checkRateLimit(`team-invite:${owner.userId}`, 60, 60 * 60 * 1000);
+    if (!inviteLimit.allowed) {
+      return rateLimitResponse(inviteLimit, "You made many invitation requests. Try again later.");
+    }
     const skipEmail = Boolean(body.skipEmail);
 
     let siteUrl: string | null = null;

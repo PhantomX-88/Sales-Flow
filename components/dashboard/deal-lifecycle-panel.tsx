@@ -177,7 +177,29 @@ export function DealLifecyclePanel({ opportunity }: { opportunity: Opportunity }
   };
 
   const sendInvoice = async (invoice: InvoiceRecord, channel: "email" | "whatsapp") => {
-    const invoiceUrl = `${window.location.origin}/invoices/${invoice.id}`;
+    if (!organizationId) return;
+    // The server signs the link; a raw invoice id no longer opens the page.
+    const { data: sessionData } = await getSupabaseClient().auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) {
+      toast({ title: "Sign in again to share this invoice.", variant: "destructive" });
+      return;
+    }
+    const linkResponse = await fetch("/api/invoices/link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ invoiceId: invoice.id, organizationId }),
+    });
+    const linkPayload = (await linkResponse.json().catch(() => null)) as { url?: string; error?: string } | null;
+    if (!linkResponse.ok || !linkPayload?.url) {
+      toast({
+        title: "Invoice link could not be created.",
+        description: linkPayload?.error ?? "Check your connection and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const invoiceUrl = linkPayload.url;
     const message = `Invoice ${invoice.invoiceNumber} for ${formatCurrency(invoice.amount, currency)} is due ${invoice.dueDate}. ${invoice.description}\n\nView your invoice: ${invoiceUrl}`;
     const target = channel === "email"
       ? `mailto:${opportunity.email ?? ""}?subject=${encodeURIComponent(`Invoice ${invoice.invoiceNumber}`)}&body=${encodeURIComponent(message)}`

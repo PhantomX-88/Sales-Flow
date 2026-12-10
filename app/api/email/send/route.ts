@@ -2,6 +2,7 @@ import { canEmailOpportunity, requireActiveMember } from "@/lib/server/auth";
 import { loadOrganizationEmailConfig } from "@/lib/server/email-config";
 import { sendOrganizationEmail, type OutboundAttachment } from "@/lib/server/email-dispatcher";
 import { isUuid, jsonError } from "@/lib/server/http";
+import { checkRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_RECIPIENTS = 25;
@@ -43,6 +44,12 @@ export async function POST(request: Request) {
   const gate = await requireActiveMember(request, organizationId);
   if ("response" in gate) return gate.response;
   const orgId = String(organizationId);
+
+  // Stop one member from using the organization mailbox as a mail relay.
+  const sendLimit = checkRateLimit(`email-send:${orgId}:${gate.owner.userId}`, 30, 60 * 60 * 1000);
+  if (!sendLimit.allowed) {
+    return rateLimitResponse(sendLimit, "You sent many emails in the last hour. Try again later.");
+  }
 
   const to = parseRecipients(form.get("to"));
   const cc = parseRecipients(form.get("cc"));

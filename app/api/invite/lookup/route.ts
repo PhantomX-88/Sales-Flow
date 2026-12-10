@@ -1,4 +1,5 @@
 import { jsonError } from "@/lib/server/http";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/server/rate-limit";
 import { getAdminClient } from "@/lib/server/supabase-admin";
 import { hashInviteToken } from "@/lib/server/tokens";
 
@@ -19,6 +20,11 @@ function noStoreError(message: string, status: number): Response {
  */
 export async function GET(request: Request) {
   try {
+    const limit = checkRateLimit(`invite-lookup:${clientIp(request)}`, 30, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return noStoreError("Too many attempts. Wait a few minutes and try again.", 429);
+    }
+
     const token = new URL(request.url).searchParams.get("token") ?? "";
     if (token.length < 20) return noStoreError("This invitation link is invalid.", 404);
 
