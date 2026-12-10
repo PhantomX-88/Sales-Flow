@@ -173,9 +173,10 @@ begin
   if v_count <> 0 then
     raise exception 'FAIL: owner_a saw % rows of org B', v_count;
   end if;
+  -- Org A holds two fixture deals: owner_a's own deal and rep_a's deal.
   select count(*) into v_count from public.opportunities;
-  if v_count <> 1 then
-    raise exception 'FAIL: owner_a expected 1 own-org row, saw %', v_count;
+  if v_count <> 2 then
+    raise exception 'FAIL: owner_a expected 2 own-org rows, saw %', v_count;
   end if;
   raise notice 'PASS: cross-org isolation (owner sees only own org)';
 end $$;
@@ -276,8 +277,12 @@ begin
   select count(*) into v_count from public.sales_targets
   where organization_id = v_org and user_id = auth.uid() and target_amount = 5000 and period = 'monthly';
   if v_count <> 1 then raise exception 'FAIL: personal sales_targets row not created'; end if;
+  -- Invitations are owner-readable only, so verify the status as an owner.
+  perform set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","email":"owner_a@phase2.test"}', true);
   select count(*) into v_count from public.invitations
-  where id = '00000000-0000-4000-8000-0000000000f1' and status = 'accepted' and accepted_by = auth.uid();
+  where id = '00000000-0000-4000-8000-0000000000f1' and status = 'accepted'
+    and accepted_by = '00000000-0000-4000-8000-0000000000c1';
   if v_count <> 1 then raise exception 'FAIL: invitation not marked accepted'; end if;
   select count(*) into v_count from public.audit_log
   where action = 'invitation.accepted' and entity_id = '00000000-0000-4000-8000-0000000000f1';
@@ -380,11 +385,14 @@ reset role;
 do $$
 declare v_status text;
 begin
+  -- accept_invitation raises inside the caller's subtransaction, so its own
+  -- status update is rolled back; the nightly cleanup is what flips the row.
+  perform public.expire_stale_invitations();
   select status into v_status from public.invitations where id = '00000000-0000-4000-8000-0000000000f2';
   if v_status <> 'expired' then
     raise exception 'FAIL: expired invitation status is %', v_status;
   end if;
-  raise notice 'PASS: expired invitation flipped to status=expired';
+  raise notice 'PASS: expired invitation flipped to status=expired by cleanup';
 end $$;
 
 -- TEST 10: resend invalidates the previous raw token ------------------------
@@ -649,14 +657,20 @@ where organization_id = '00000000-0000-4000-8000-aaaa00000001';
 -- Cleanup ------------------------------------------------------------------
 do $$
 begin
+  -- Teardown must remove the last owner too; the guard stays on for app traffic.
+  execute 'alter table public.organization_members disable trigger organization_members_last_owner_guard';
+  delete from public.organization_members where organization_id in (
+    '00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-bbbb00000001');
+  delete from public.organizations where id in (
+    '00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-bbbb00000001');
   delete from auth.users where id in (
     '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2',
     '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000b1',
     '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000d1');
-  delete from public.organizations where id in (
-    '00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-bbbb00000001');
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
   raise notice 'cleanup: fixtures removed';
 exception when others then
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
   raise notice 'cleanup note (fixtures may linger): %', sqlerrm;
 end $$;
 

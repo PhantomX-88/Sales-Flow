@@ -256,6 +256,10 @@ begin
   perform set_config('role', 'authenticated', true);
   delete from public.opportunities
   where id in ('55550000-0000-4000-8000-000000000001', '55550000-0000-4000-8000-000000000002');
+  -- Count as the owner: the rep's own SELECT policy hides the owner's deal,
+  -- so a rep-scoped count cannot show whether the delete changed anything.
+  perform set_config('request.jwt.claims',
+    '{"sub":"33330000-0000-4000-8000-0000000000f1","role":"authenticated","email":"owner@phase3.test"}', true);
   select count(*) into v_count from public.opportunities
   where id in ('55550000-0000-4000-8000-000000000001', '55550000-0000-4000-8000-000000000002');
   if v_count <> 2 then
@@ -354,6 +358,9 @@ begin
   perform set_config('role', 'authenticated', true);
   update public.activities set text = 'tampered' where id = '66660000-0000-4000-8000-000000000001';
   delete from public.activities where id = '66660000-0000-4000-8000-000000000002';
+  -- Count as the owner: the rep cannot see the owner's activity at all.
+  perform set_config('request.jwt.claims',
+    '{"sub":"33330000-0000-4000-8000-0000000000f1","role":"authenticated","email":"owner@phase3.test"}', true);
   select count(*) into v_count from public.activities
   where id in ('66660000-0000-4000-8000-000000000001', '66660000-0000-4000-8000-000000000002');
   if v_count <> 2 then
@@ -458,6 +465,8 @@ where organization_id = '44440000-0000-4000-8000-000000000001'
 -- Cleanup -----------------------------------------------------------------
 do $t3$
 begin
+  -- Teardown must remove the last owner too; the guard stays on for app traffic.
+  execute 'alter table public.organization_members disable trigger organization_members_last_owner_guard';
   delete from public.activities
   where organization_id in ('44440000-0000-4000-8000-000000000001', '44440000-0000-4000-8000-000000000002');
   delete from public.opportunities
@@ -470,9 +479,11 @@ begin
   where organization_id in ('44440000-0000-4000-8000-000000000001', '44440000-0000-4000-8000-000000000002');
   delete from public.organizations
   where id in ('44440000-0000-4000-8000-000000000001', '44440000-0000-4000-8000-000000000002');
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
   delete from auth.users
   where id in ('33330000-0000-4000-8000-0000000000f1', '33330000-0000-4000-8000-0000000000f2', '33330000-0000-4000-8000-0000000000f3');
 exception when others then
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
   raise notice 'cleanup note (fixtures may linger): %', sqlerrm;
 end $t3$;
 

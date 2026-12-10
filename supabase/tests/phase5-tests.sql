@@ -33,14 +33,14 @@ on conflict (id) do update set full_name = excluded.full_name;
 
 insert into public.organizations (id, name, slug, tag, created_by, onboarding_completed)
 values
-  ('00000000-0000-4000-8000-aaaa00000001', 'Phase5 Org A', 'phase5-org-a', 'phase5-a', '00000000-0000-4000-8000-0000000000a1', true)
+  ('00000000-0000-4000-8000-aaaa00000005', 'Phase5 Org A', 'phase5-org-a', 'phase5-a', '00000000-0000-4000-8000-0000000000a1', true)
 on conflict (id) do nothing;
 
 insert into public.organization_members (organization_id, user_id, role, status)
 values
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a1', 'owner', 'active'),
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a3', 'sales_rep', 'active'),
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a4', 'sales_rep', 'active')
+  ('00000000-0000-4000-8000-aaaa00000005', '00000000-0000-4000-8000-0000000000a1', 'owner', 'active'),
+  ('00000000-0000-4000-8000-aaaa00000005', '00000000-0000-4000-8000-0000000000a3', 'sales_rep', 'active'),
+  ('00000000-0000-4000-8000-aaaa00000005', '00000000-0000-4000-8000-0000000000a4', 'sales_rep', 'active')
 on conflict (organization_id, user_id) do update set status = 'active', role = excluded.role;
 
 select set_config('request.jwt.claims',
@@ -48,16 +48,16 @@ select set_config('request.jwt.claims',
 
 insert into public.opportunities (id, organization_id, company, stage, value, probability, owner, owner_id, created_by, expected_close_date, created_date)
 values
-  ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-aaaa00000001', 'Phase5 Request Deal', 'Proposal', 1500, 60, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-aaaa00000001', 'Phase5 NotMine Deal', 'Lead', 800, 10, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-aaaa00000001', 'Phase5 Direct Deal', 'Discovery', 900, 20, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-aaaa00000001', 'Phase5 OldDeleted Deal', 'Lead', 400, 10, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-aaaa00000001', 'Phase5 Inactive Member Deal', 'Lead', 600, 10, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date)
+  ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-aaaa00000005', 'Phase5 Request Deal', 'Proposal', 1500, 60, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-aaaa00000005', 'Phase5 NotMine Deal', 'Lead', 800, 10, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-aaaa00000005', 'Phase5 Direct Deal', 'Discovery', 900, 20, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-aaaa00000005', 'Phase5 OldDeleted Deal', 'Lead', 400, 10, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e5', '00000000-0000-4000-8000-aaaa00000005', 'Phase5 Inactive Member Deal', 'Lead', 600, 10, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date)
 on conflict (id) do update set owner_id = excluded.owner_id, created_by = excluded.created_by, deleted_at = null;
 
 -- Fresh audit/request state for re-runs.
-delete from public.deletion_requests where organization_id = '00000000-0000-4000-8000-aaaa00000001';
-delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000001'
+delete from public.deletion_requests where organization_id = '00000000-0000-4000-8000-aaaa00000005';
+delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000005'
   and action in ('opportunity.deletion_requested','opportunity.deletion_approved','opportunity.deletion_rejected','opportunity.soft_deleted','opportunity.restored','opportunity.purged');
 
 -- TEST 1: sub-user cannot request deletion of a deal they do not own -----
@@ -173,19 +173,20 @@ do $$
 declare
   v_request_id uuid;
 begin
-  select set_config('request.jwt.claims',
+  perform set_config('request.jwt.claims',
     '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated","email":"rep_a@phase5.test"}', false);
 
+  -- TEST 4 already soft-deleted e1, so the rejection flow uses live deal e5.
   perform public.request_deletion(
-    '00000000-0000-4000-8000-0000000000e1',
+    '00000000-0000-4000-8000-0000000000e5',
     'Still want it gone'
   );
 
-  select set_config('request.jwt.claims',
+  perform set_config('request.jwt.claims',
     '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","email":"owner_a@phase5.test"}', false);
 
   select id into v_request_id from public.deletion_requests
-  where opportunity_id = '00000000-0000-4000-8000-0000000000e1' and status = 'pending';
+  where opportunity_id = '00000000-0000-4000-8000-0000000000e5' and status = 'pending';
 
   begin
     perform public.reject_deletion_request(v_request_id, null);
@@ -200,12 +201,12 @@ begin
   perform public.reject_deletion_request(v_request_id, 'Keep working this deal.');
 
   if exists (select 1 from public.opportunities
-             where id = '00000000-0000-4000-8000-0000000000e1' and deleted_at is not null) then
+             where id = '00000000-0000-4000-8000-0000000000e5' and deleted_at is not null) then
     raise exception 'FAIL: rejected request deleted the deal anyway';
   end if;
 
   if (select deleted_at from public.opportunities
-      where id = '00000000-0000-4000-8000-0000000000e1') is not null then
+      where id = '00000000-0000-4000-8000-0000000000e5') is not null then
     raise exception 'FAIL: deal not restored after rejection';
   end if;
 
@@ -275,7 +276,8 @@ begin
   set deleted_at = now() - interval '31 days'
   where id = '00000000-0000-4000-8000-0000000000e3';
 
-  perform public.soft_delete_opportunity('00000000-0000-4000-8000-0000000000e1', 'Recent deletion for purge check');
+  -- e1 was already deleted in TEST 4; e2 is the remaining live fixture deal.
+  perform public.soft_delete_opportunity('00000000-0000-4000-8000-0000000000e2', 'Recent deletion for purge check');
 
   select public.purge_expired_soft_deletes() into v_purged;
   if v_purged < 1 then
@@ -286,7 +288,7 @@ begin
     raise exception 'FAIL: 31-day-old row was not purged';
   end if;
 
-  if not exists (select 1 from public.opportunities where id = '00000000-0000-4000-8000-0000000000e1') then
+  if not exists (select 1 from public.opportunities where id = '00000000-0000-4000-8000-0000000000e2') then
     raise exception 'FAIL: fresh soft-deleted row was purged too early';
   end if;
 
@@ -308,6 +310,7 @@ do $$
 declare
   v_visible integer;
 begin
+  perform set_config('role', 'authenticated', true);
   select count(*) into v_visible
   from public.opportunities
   where id = '00000000-0000-4000-8000-0000000000e1';
@@ -316,11 +319,12 @@ begin
   end if;
   raise notice 'PASS: soft-deleted rows are invisible to sub-users (RLS)';
 end $$;
+reset role;
 
 -- TEST 12: a deactivated member cannot use the SECURITY DEFINER request RPC
 update public.organization_members
 set status = 'inactive'
-where organization_id = '00000000-0000-4000-8000-aaaa00000001'
+where organization_id = '00000000-0000-4000-8000-aaaa00000005'
   and user_id = '00000000-0000-4000-8000-0000000000a3';
 
 select set_config('request.jwt.claims',
@@ -343,13 +347,25 @@ end $$;
 
 update public.organization_members
 set status = 'active'
-where organization_id = '00000000-0000-4000-8000-aaaa00000001'
+where organization_id = '00000000-0000-4000-8000-aaaa00000005'
   and user_id = '00000000-0000-4000-8000-0000000000a3';
 
 -- Cleanup ---------------------------------------------------------------
 delete from public.opportunities where id in ('00000000-0000-4000-8000-0000000000e1','00000000-0000-4000-8000-0000000000e2','00000000-0000-4000-8000-0000000000e3','00000000-0000-4000-8000-0000000000e4','00000000-0000-4000-8000-0000000000e5');
-delete from public.organization_members where organization_id = '00000000-0000-4000-8000-aaaa00000001';
-delete from public.organizations where id = '00000000-0000-4000-8000-aaaa00000001';
-delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000001';
+do $$
+begin
+  -- Teardown must remove the last owner too; the guard stays on for app traffic.
+  execute 'alter table public.organization_members disable trigger organization_members_last_owner_guard';
+  delete from public.organization_members where organization_id = '00000000-0000-4000-8000-aaaa00000005';
+  delete from public.organizations where id = '00000000-0000-4000-8000-aaaa00000005';
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
+exception when others then
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
+  raise notice 'cleanup note (fixtures may linger): %', sqlerrm;
+end $$;
+delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000005';
 
-raise notice 'ALL PHASE 5 TESTS PASSED';
+do $$
+begin
+  raise notice 'ALL PHASE 5 TESTS PASSED';
+end $$;

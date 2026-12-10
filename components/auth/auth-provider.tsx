@@ -19,7 +19,7 @@ interface AuthContextValue {
   resolveOrganization: () => Promise<{ organizationId: string | null; error: string | null }>;
   checkOrganizationTag: (tag: string, excludeOrganizationId?: string | null) => Promise<{ available: boolean; error: string | null }>;
   saveOrganizationSetup: (details: OrganizationSetupDetails, organizationId?: string | null) => Promise<{ organizationId: string | null; error: string | null }>;
-  signIn: (email: string, password: string) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<{ error: string | null; organizationId: string | null }>;
   signUp: (fullName: string, email: string, password: string, emailRedirectTo?: string) => Promise<{
     error: string | null;
     needsEmailConfirmation: boolean;
@@ -68,8 +68,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const supabase = getSupabaseClient();
       const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (userError) return { organizationId: null, error: userError.message };
-      if (!userData.user) return { organizationId: null, error: "Your sign-in session has expired. Sign in again." };
+      if (userError) {
+        setIsAuthenticated(false);
+        setOrganizationId(null);
+        return { organizationId: null, error: userError.message };
+      }
+      if (!userData.user) {
+        setIsAuthenticated(false);
+        setOrganizationId(null);
+        return { organizationId: null, error: "Your sign-in session has expired. Sign in again." };
+      }
 
       const { data: membership, error } = await supabase
         .from("organization_members")
@@ -244,11 +252,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: normalizeIdentityEmail(email),
       password,
     });
-    if (error || !data.user) return error?.message ?? "Sign-in did not return a user.";
+    if (error || !data.user) return { error: error?.message ?? "Sign-in did not return a user.", organizationId: null };
 
     const membership = await resolveOrganization();
-    if (membership.error) return `Signed in, but could not load your organization: ${membership.error}`;
-    return null;
+    if (membership.error) return { error: `Signed in, but could not load your organization: ${membership.error}`, organizationId: null };
+    return { error: null, organizationId: membership.organizationId };
   }, [resolveOrganization]);
 
   const signUp = React.useCallback(async (fullName: string, email: string, password: string, emailRedirectTo?: string) => {

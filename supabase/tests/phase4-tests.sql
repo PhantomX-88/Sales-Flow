@@ -34,14 +34,14 @@ on conflict (id) do update set full_name = excluded.full_name;
 
 insert into public.organizations (id, name, slug, tag, created_by, onboarding_completed)
 values
-  ('00000000-0000-4000-8000-aaaa00000001', 'Phase4 Org A', 'phase4-org-a', 'phase4-a', '00000000-0000-4000-8000-0000000000a1', true)
+  ('00000000-0000-4000-8000-aaaa00000004', 'Phase4 Org A', 'phase4-org-a', 'phase4-a', '00000000-0000-4000-8000-0000000000a1', true)
 on conflict (id) do nothing;
 
 insert into public.organization_members (organization_id, user_id, role, status)
 values
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a1', 'owner', 'active'),
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a3', 'sales_rep', 'active'),
-  ('00000000-0000-4000-8000-aaaa00000001', '00000000-0000-4000-8000-0000000000a4', 'sales_rep', 'active')
+  ('00000000-0000-4000-8000-aaaa00000004', '00000000-0000-4000-8000-0000000000a1', 'owner', 'active'),
+  ('00000000-0000-4000-8000-aaaa00000004', '00000000-0000-4000-8000-0000000000a3', 'sales_rep', 'active'),
+  ('00000000-0000-4000-8000-aaaa00000004', '00000000-0000-4000-8000-0000000000a4', 'sales_rep', 'active')
 on conflict (organization_id, user_id) do update set status = 'active', role = excluded.role;
 
 -- One org-wide deal owned by the OWNER rep, one open + one closed deal for Rep A.
@@ -50,9 +50,9 @@ select set_config('request.jwt.claims',
 
 insert into public.opportunities (id, organization_id, company, stage, value, probability, owner, owner_id, created_by, expected_close_date, created_date)
 values
-  ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-aaaa00000001', 'Phase4 Deal Wide', 'Negotiation', 5000, 50, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-aaaa00000001', 'Phase4 Deal Open A', 'Proposal', 1500, 60, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date),
-  ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-aaaa00000001', 'Phase4 Deal Closed A', 'Closed Won', 2500, 100, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date)
+  ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-aaaa00000004', 'Phase4 Deal Wide', 'Negotiation', 5000, 50, 'Owner A', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-aaaa00000004', 'Phase4 Deal Open A', 'Proposal', 1500, 60, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date),
+  ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-aaaa00000004', 'Phase4 Deal Closed A', 'Closed Won', 2500, 100, 'Rep A', '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', current_date, current_date)
 on conflict (id) do update set owner_id = excluded.owner_id, stage = excluded.stage;
 
 -- Fresh history/notification/audit state for the fixtures so the tests are
@@ -255,11 +255,23 @@ exception
 end $$;
 
 -- Cleanup ---------------------------------------------------------------
-delete from public.opportunity_history where organization_id = '00000000-0000-4000-8000-aaaa00000001';
-delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000001' and action in ('opportunity.reassigned','opportunity.bulk_reassigned');
-delete from public.activities where organization_id = '00000000-0000-4000-8000-aaaa00000001' and text like 'Reassigned to you:%';
+delete from public.opportunity_history where organization_id = '00000000-0000-4000-8000-aaaa00000004';
+delete from public.audit_log where organization_id = '00000000-0000-4000-8000-aaaa00000004' and action in ('opportunity.reassigned','opportunity.bulk_reassigned');
+delete from public.activities where organization_id = '00000000-0000-4000-8000-aaaa00000004' and text like 'Reassigned to you:%';
 delete from public.opportunities where id in ('00000000-0000-4000-8000-0000000000e1','00000000-0000-4000-8000-0000000000e2','00000000-0000-4000-8000-0000000000e3');
-delete from public.organization_members where organization_id = '00000000-0000-4000-8000-aaaa00000001';
-delete from public.organizations where id = '00000000-0000-4000-8000-aaaa00000001';
+do $$
+begin
+  -- Teardown must remove the last owner too; the guard stays on for app traffic.
+  execute 'alter table public.organization_members disable trigger organization_members_last_owner_guard';
+  delete from public.organization_members where organization_id = '00000000-0000-4000-8000-aaaa00000004';
+  delete from public.organizations where id = '00000000-0000-4000-8000-aaaa00000004';
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
+exception when others then
+  execute 'alter table public.organization_members enable trigger organization_members_last_owner_guard';
+  raise notice 'cleanup note (fixtures may linger): %', sqlerrm;
+end $$;
 
-raise notice 'ALL PHASE 4 TESTS PASSED';
+do $$
+begin
+  raise notice 'ALL PHASE 4 TESTS PASSED';
+end $$;

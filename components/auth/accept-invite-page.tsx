@@ -186,8 +186,8 @@ export function AcceptInvitePage() {
       setPending(true);
       setFormError(null);
       try {
-        const error = await signIn(lookup.info.email, password);
-        if (error) setFormError(error);
+        const result = await signIn(lookup.info.email, password);
+        if (result.error) setFormError(result.error);
       } catch (error) {
         setFormError(error instanceof Error ? error.message : "Could not sign in.");
       } finally {

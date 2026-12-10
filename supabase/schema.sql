@@ -2205,7 +2205,7 @@ begin
   set status = 'approved',
       reviewed_by = caller_id,
       reviewed_at = now(),
-      review_comment = review_comment
+      review_comment = approve_deletion_request.review_comment
   where id = v_request.id;
 
   update public.opportunities
@@ -2275,7 +2275,7 @@ begin
   set status = 'rejected',
       reviewed_by = caller_id,
       reviewed_at = now(),
-      review_comment = btrim(review_comment)
+      review_comment = btrim(reject_deletion_request.review_comment)
   where id = v_request.id;
 
   insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)
@@ -2347,7 +2347,7 @@ begin
   update public.opportunities
   set deleted_at = now(),
       deleted_by = caller_id,
-      delete_reason = btrim(reason)
+      delete_reason = btrim(soft_delete_opportunity.reason)
   where id = v_opportunity.id and deleted_at is null;
 
   insert into public.audit_log (organization_id, actor_id, action, entity, entity_id, metadata)

@@ -7,3 +7,8 @@ build
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+.vercel
+.env*
+
+# Supabase CLI local link state
+supabase/.temp/

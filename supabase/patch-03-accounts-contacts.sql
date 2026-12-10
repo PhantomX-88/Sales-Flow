@@ -298,7 +298,7 @@ do $policy$
 declare existing record;
 begin
   for existing in
-    select policyname from pg_policies
+    select policyname, tablename from pg_policies
     where schemaname = 'public' and tablename in ('accounts', 'contacts')
   loop
     execute format('drop policy %I on public.%I', existing.policyname, existing.tablename);

@@ -90,13 +90,14 @@ export function LoginPage() {
     setPending(true);
     setError(null);
     const form = new FormData(event.currentTarget);
-    const signInError = await signIn(String(form.get("email")), String(form.get("password")));
-    if (signInError) {
-      setError(signInError);
+    const result = await signIn(String(form.get("email")), String(form.get("password")));
+    if (result.error) {
+      setError(result.error);
       setPending(false);
       return;
     }
-    router.push("/dashboard");
+    setPending(false);
+    router.replace(result.organizationId ? "/dashboard" : "/onboarding");
   }
 
   return (

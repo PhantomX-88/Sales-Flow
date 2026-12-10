@@ -30,10 +30,12 @@ values
   ('00000000-0000-4000-8000-00000000ab02', '00000000-0000-4000-8000-00000000aa03', 'owner', 'active')
 on conflict (organization_id, user_id) do update set role = excluded.role, status = 'active';
 
-insert into public.accounts (id, organization_id, name)
+-- patch-10 scopes sales reps to customers they created or that are linked
+-- to a deal they own, so the rep creates Account A here.
+insert into public.accounts (id, organization_id, name, created_by)
 values
-  ('00000000-0000-4000-8000-00000000ac01', '00000000-0000-4000-8000-00000000ab01', 'Phase6 Account A'),
-  ('00000000-0000-4000-8000-00000000ac02', '00000000-0000-4000-8000-00000000ab02', 'Phase6 Account B')
+  ('00000000-0000-4000-8000-00000000ac01', '00000000-0000-4000-8000-00000000ab01', 'Phase6 Account A', '00000000-0000-4000-8000-00000000aa02'),
+  ('00000000-0000-4000-8000-00000000ac02', '00000000-0000-4000-8000-00000000ab02', 'Phase6 Account B', '00000000-0000-4000-8000-00000000aa03')
 on conflict (id) do nothing;
 
 insert into public.contacts (id, organization_id, account_id, full_name)
