@@ -310,7 +310,7 @@ export function OnboardingPage() {
 
   return (
     <AuthShell>
-      <div className="w-full max-w-md space-y-8">
+      <div className="w-full max-w-2xl space-y-8">
         <div>
           <p className="mb-2 text-sm font-medium text-primary">Organization onboarding</p>
           <h1 className="text-3xl font-semibold tracking-tight">Set up your company</h1>

@@ -177,13 +177,44 @@ export function OrganizationSetupForm({
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
       {!settingsMode ? (
-        <div className="grid gap-5">
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field id="org-name" label="Company name">
             <Input id="org-name" value={setup.name} onChange={(event) => update("name", event.target.value)} maxLength={120} required />
+          </Field>
+          <Field id="org-country" label="Country">
+            <Input id="org-country" value={setup.country} onChange={(event) => update("country", event.target.value)} maxLength={80} required />
+          </Field>
+          <Field id="org-industry" label="Industry">
+            <select id="org-industry" className={selectClass} value={setup.industry} onChange={(event) => update("industry", event.target.value)}>
+              {INDUSTRIES.map((industry) => <option key={industry}>{industry}</option>)}
+            </select>
           </Field>
           <Field id="org-currency" label="Workspace currency">
             <select id="org-currency" className={selectClass} value={setup.currency} onChange={(event) => handleCurrencyChange(event.target.value as OrganizationSetupDetails["currency"])}>
               <option value="NGN">NGN</option><option value="USD">USD</option>
+            </select>
+          </Field>
+          <Field id="org-user-count" label="Expected number of sub-users">
+            <Input id="org-user-count" type="number" min={0} step={1} value={setup.expectedSubUsers} onChange={(event) => update("expectedSubUsers", Number(event.target.value))} required />
+          </Field>
+          <Field id="org-revenue-target" label="Revenue target">
+            <Input id="org-revenue-target" type="number" min={0} step="0.01" value={setup.revenueTarget} onChange={(event) => update("revenueTarget", Number(event.target.value))} required />
+            <p className="text-xs text-muted-foreground">Leave 0 to set a target later in Settings.</p>
+          </Field>
+          <Field id="org-period" label="Target period">
+            <select id="org-period" className={selectClass} value={setup.targetPeriod} onChange={(event) => update("targetPeriod", event.target.value as OrganizationSetupDetails["targetPeriod"])}>
+              <option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="annual">Annual</option>
+            </select>
+          </Field>
+          <Field id="org-transactions" label="Expected deals per month">
+            <Input id="org-transactions" type="number" min={0} step={1} value={setup.expectedTransactionsPerMonth} onChange={(event) => update("expectedTransactionsPerMonth", Number(event.target.value))} required />
+          </Field>
+          <Field id="org-average-deal" label="Average deal size">
+            <Input id="org-average-deal" type="number" min={0} step="0.01" value={setup.averageDealSize} onChange={(event) => update("averageDealSize", Number(event.target.value))} required />
+          </Field>
+          <Field id="org-team-type" label="Team type">
+            <select id="org-team-type" className={selectClass} value={setup.teamType} onChange={(event) => update("teamType", event.target.value as OrganizationSetupDetails["teamType"])}>
+              <option value="field">Field sales</option><option value="inside">Inside sales</option><option value="agency">Agency</option>
             </select>
           </Field>
         </div>
