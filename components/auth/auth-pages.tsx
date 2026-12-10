@@ -3,7 +3,8 @@
 import { ArrowRight, BarChart3, Check, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { OrganizationSetupForm } from "@/components/auth/organization-setup-form";
@@ -73,6 +74,10 @@ export function LoginPage() {
   } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Guards the auto-redirect effect while a manual sign-in is in progress,
+  // so a stale organizationId in React state cannot override the navigation
+  // decision made from the value returned by signIn.
+  const manualSignInRef = useRef(false);
   const authenticatedDestination = getAuthenticatedDestination({
     isAuthenticated,
     isOrganizationResolved,
@@ -80,6 +85,7 @@ export function LoginPage() {
   });
 
   useEffect(() => {
+    if (manualSignInRef.current) return;
     if (isReady && authenticatedDestination) router.replace(authenticatedDestination);
   }, [authenticatedDestination, isReady, router]);
 
@@ -89,15 +95,24 @@ export function LoginPage() {
     event.preventDefault();
     setPending(true);
     setError(null);
+    manualSignInRef.current = true;
     const form = new FormData(event.currentTarget);
     const result = await signIn(String(form.get("email")), String(form.get("password")));
+    // Force React to flush the auth state updates made during signIn before we
+    // navigate, so the destination route sees the resolved organization id.
+    flushSync(() => {});
     if (result.error) {
       setError(result.error);
       setPending(false);
+      manualSignInRef.current = false;
       return;
     }
     setPending(false);
     router.replace(result.organizationId ? "/dashboard" : "/onboarding");
+    // Keep the guard until the route change completes; reset shortly after.
+    window.setTimeout(() => {
+      manualSignInRef.current = false;
+    }, 1000);
   }
 
   return (
