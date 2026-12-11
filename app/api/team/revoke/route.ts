@@ -1,8 +1,8 @@
 import { jsonError } from "@/lib/server/http";
-import { requireActiveOwner } from "@/lib/server/auth";
+import { requireActiveManager } from "@/lib/server/auth";
 
 /**
- * POST /api/team/revoke — owner only.
+ * POST /api/team/revoke — owner or admin only.
  * Marks the invitation revoked; the token becomes invalid immediately
  * (accept_invitation rejects non-pending rows under a row lock).
  */
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return jsonError("Invalid JSON body.", 400);
 
-    const gate = await requireActiveOwner(request, body.organizationId);
+    const gate = await requireActiveManager(request, body.organizationId);
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);

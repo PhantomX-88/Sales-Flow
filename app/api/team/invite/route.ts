@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/server/http";
-import { requireActiveOwner } from "@/lib/server/auth";
+import { requireActiveManager } from "@/lib/server/auth";
 import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
 import { checkRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
@@ -7,11 +7,12 @@ import { normalizeIdentityEmail } from "@/lib/identity";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TARGET_PERIODS = ["monthly", "quarterly", "annual"];
+const INVITE_ROLES = ["sales_rep", "admin", "finance"];
 
 /**
- * POST /api/team/invite — owner-only invitation creation.
+ * POST /api/team/invite — owner or admin invitation creation.
  *
- * 1. Verify caller is an active owner (requireActiveOwner).
+ * 1. Verify caller is an active owner or admin (requireActiveManager).
  * 2. Reject emails that already belong to an active member of any org.
  * 3. Store only the SHA-256 hash of a fresh 32-byte token.
  * 4. Email the raw link through our own sender (never auth.admin.inviteUserByEmail).
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return jsonError("Invalid JSON body.", 400);
 
-    const gate = await requireActiveOwner(request, body.organizationId);
+    const gate = await requireActiveManager(request, body.organizationId);
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);
@@ -50,10 +51,17 @@ export async function POST(request: Request) {
 
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
 
-    const personalTarget = Number(body.personalTarget ?? 0);
-    if (!Number.isFinite(personalTarget) || personalTarget < 0 || personalTarget > 1_000_000_000_000) {
+    const role = String(body.role ?? "sales_rep");
+    if (!INVITE_ROLES.includes(role)) {
+      return jsonError("Choose a valid role.", 400);
+    }
+
+    const requestedTarget = Number(body.personalTarget ?? 0);
+    if (!Number.isFinite(requestedTarget) || requestedTarget < 0 || requestedTarget > 1_000_000_000_000) {
       return jsonError("Personal target must be a positive amount.", 400);
     }
+    // Only a sales rep carries a sales target.
+    const personalTarget = role === "sales_rep" ? requestedTarget : 0;
 
     const targetPeriod = String(body.targetPeriod ?? "monthly");
     if (!TARGET_PERIODS.includes(targetPeriod)) {
@@ -131,7 +139,7 @@ export async function POST(request: Request) {
     }
     if (!organization) return jsonError("Organization not found.", 404);
 
-    // Role is hardcoded to sales_rep — it never comes from the client.
+    // Only the server-validated staff roles reach the database (never owner).
     const rawToken = generateInviteToken();
     const expiresAt = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
     const { data: invitation, error: insertError } = await admin
@@ -140,7 +148,7 @@ export async function POST(request: Request) {
         organization_id: organizationId,
         email,
         full_name: fullName,
-        role: "sales_rep",
+        role,
         personal_target: personalTarget,
         target_period: targetPeriod,
         token_hash: hashInviteToken(rawToken),
@@ -184,6 +192,7 @@ export async function POST(request: Request) {
       entity_id: invitation.id,
       metadata: {
         email,
+        role,
         personal_target: personalTarget,
         target_period: targetPeriod,
         email_sent: sent,

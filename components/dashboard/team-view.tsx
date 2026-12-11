@@ -53,6 +53,8 @@ interface InvitationRecord {
 
 function roleLabel(role: string): string {
   if (role === "owner") return "Owner";
+  if (role === "admin") return "Admin";
+  if (role === "finance") return "Finance";
   if (role === "sales_rep") return "Sales rep";
   return role.split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
 }
@@ -85,7 +87,8 @@ const INVITATION_STATUS_STYLES: Record<InvitationRecord["status"], string> = {
 };
 
 export function TeamView() {
-  const { membershipRole, organizationId } = useAuth();
+  const { membershipRole, organizationId, userId } = useAuth();
+  const canManage = membershipRole === "owner" || membershipRole === "admin";
   const { opportunities, activities, currency } = usePipeline();
 
   const [isLoading, setIsLoading] = React.useState(true);
@@ -182,9 +185,9 @@ export function TeamView() {
   }, [organizationId]);
 
   React.useEffect(() => {
-    if (membershipRole === "owner") void loadTeam();
+    if (canManage) void loadTeam();
     else setIsLoading(false);
-  }, [loadTeam, membershipRole]);
+  }, [canManage, loadTeam]);
 
   const setMemberStatus = async (userId: string, status: "active" | "inactive") => {
     const { error } = await getSupabaseClient().rpc("set_member_status", {
@@ -197,6 +200,25 @@ export function TeamView() {
       return;
     }
     toast({ title: status === "active" ? "Member reactivated." : "Member deactivated." });
+    await loadTeam();
+  };
+
+  const handleRoleChange = async (member: MemberRecord, role: string) => {
+    if (!organizationId || role === member.role) return;
+    const { error } = await getSupabaseClient().rpc("set_member_role", {
+      target_organization_id: organizationId,
+      target_user_id: member.userId,
+      new_role: role,
+    });
+    if (error) {
+      toast({ title: "Role was not changed.", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: "Role updated.",
+      description: `${member.fullName} is now ${roleLabel(role)}.`,
+      variant: "success",
+    });
     await loadTeam();
   };
 
@@ -307,11 +329,11 @@ export function TeamView() {
       .reduce((sum, opportunity) => sum + opportunity.value, 0);
   };
 
-  if (membershipRole !== "owner") {
+  if (!canManage) {
     return (
       <EmptyState
-        title="Owner access required"
-        description="Only the organization owner can manage team members and invitations."
+        title="Owner or admin access required"
+        description="Only the organization owner or an admin can manage team members and invitations."
         icon={ShieldCheck}
       />
     );
@@ -351,6 +373,9 @@ export function TeamView() {
               const target = targets[member.userId];
               const actual = target ? actualFor(member.userId, target.period) : 0;
               const isExpanded = expandedUserId === member.userId;
+              const editableRole = ["sales_rep", "admin", "finance"].includes(member.role)
+                ? member.role
+                : null;
               const memberDeals = opportunities.filter((opportunity) => opportunity.ownerId === member.userId);
               const openReassignCount = memberDeals.filter(
                 (opportunity) => opportunity.stage !== "Closed Won" && opportunity.stage !== "Closed Lost",
@@ -402,6 +427,25 @@ export function TeamView() {
                         className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isExpanded && "rotate-180")}
                       />
                     </button>
+
+                    {editableRole && member.userId !== userId ? (
+                      <Select
+                        value={editableRole}
+                        onValueChange={(value) => void handleRoleChange(member, value)}
+                      >
+                        <SelectTrigger
+                          className="h-8 w-[8.5rem] text-xs"
+                          aria-label={`Role for ${member.fullName}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="sales_rep">Sales rep</SelectItem>
+                          <SelectItem value="admin">Admin</SelectItem>
+                          <SelectItem value="finance">Finance</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : null}
 
                     {member.role !== "owner" ? (
                       member.status === "active" ? (

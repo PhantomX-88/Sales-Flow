@@ -49,6 +49,8 @@ export function OpportunityActions({ opportunity, align = "end" }: OpportunityAc
   } = usePipeline();
   const { membershipRole, userId, organizationId } = useAuth();
   const isOwner = membershipRole === "owner";
+  // Finance closes a won deal when a payment matches the invoice.
+  const canCloseWon = membershipRole !== "sales_rep";
 
   // Phase 5: owners soft-delete directly; sub-users can only request
   // deletion of deals they created AND currently own (enforced by the RPC).
@@ -105,7 +107,7 @@ export function OpportunityActions({ opportunity, align = "end" }: OpportunityAc
               Change stage
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-[11rem]">
-              {STAGE_ORDER.map((stage) => (
+              {STAGE_ORDER.filter((stage) => canCloseWon || stage !== "Closed Won").map((stage) => (
                 <DropdownMenuItem
                   key={stage}
                   disabled={stage === opportunity.stage}
@@ -121,11 +123,12 @@ export function OpportunityActions({ opportunity, align = "end" }: OpportunityAc
           </DropdownMenuSub>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={opportunity.stage === "Closed Won"}
+            disabled={!canCloseWon || opportunity.stage === "Closed Won"}
             onSelect={() => markWon(opportunity.id)}
+            title={canCloseWon ? undefined : "Only finance can close a deal as won after a payment."}
           >
             <Trophy />
-            Mark as won
+            {canCloseWon ? "Mark as won" : "Mark as won (finance only)"}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={opportunity.stage === "Closed Lost"}

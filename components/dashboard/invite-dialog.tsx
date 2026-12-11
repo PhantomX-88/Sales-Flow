@@ -25,6 +25,14 @@ import { callTeamRoute, TeamRouteError, type InviteResult } from "@/lib/team-api
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type InviteRole = "admin" | "finance" | "sales_rep";
+
+const INVITE_ROLE_LABELS: Record<InviteRole, string> = {
+  admin: "Admin",
+  finance: "Finance",
+  sales_rep: "Sales rep",
+};
+
 interface InviteDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +52,7 @@ function resolveShareUrl(result: InviteResult | null): string {
 export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: InviteDialogProps) {
   const [email, setEmail] = React.useState("");
   const [fullName, setFullName] = React.useState("");
+  const [role, setRole] = React.useState<InviteRole>("sales_rep");
   const [personalTarget, setPersonalTarget] = React.useState("");
   const [targetPeriod, setTargetPeriod] = React.useState("monthly");
   const [error, setError] = React.useState<string | null>(null);
@@ -56,6 +65,7 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
     if (!open) return;
     setEmail("");
     setFullName("");
+    setRole("sales_rep");
     setPersonalTarget("");
     setTargetPeriod("monthly");
     setError(null);
@@ -85,7 +95,8 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
         organizationId,
         email: normalizedEmail,
         fullName: fullName.trim(),
-        personalTarget: target || 0,
+        role,
+        personalTarget: role === "sales_rep" ? target || 0 : 0,
         targetPeriod,
         skipEmail,
       });
@@ -190,6 +201,7 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
                   setResult(null);
                   setEmail("");
                   setFullName("");
+                  setRole("sales_rep");
                   setPersonalTarget("");
                   setError(null);
                   setCopied(false);
@@ -207,7 +219,7 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
             <DialogHeader>
               <DialogTitle>Invite a team member</DialogTitle>
               <DialogDescription>
-                They will join this organization as a sales representative with their own target.
+                Choose the role. Only a sales rep needs a personal target.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
@@ -237,7 +249,22 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
                   onChange={(event) => setFullName(event.target.value)}
                 />
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="invite-role">Role</Label>
+                <Select value={role} onValueChange={(value) => setRole(value as InviteRole)}>
+                  <SelectTrigger id="invite-role" aria-label="Role for the invited member">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(INVITE_ROLE_LABELS) as InviteRole[]).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {INVITE_ROLE_LABELS[value]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {role === "sales_rep" ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="invite-target">Personal target</Label>
                   <Input
@@ -264,7 +291,7 @@ export function InviteDialog({ open, onOpenChange, organizationId, onInvited }: 
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              </div> : null}
               {error ? (
                 <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
                   <p className="text-xs font-medium text-destructive">{error}</p>

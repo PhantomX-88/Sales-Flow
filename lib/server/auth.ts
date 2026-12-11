@@ -26,7 +26,7 @@ export function getBearerToken(request: Request): string | null {
 async function requireMembership(
   request: Request,
   organizationId: unknown,
-  ownerOnly: boolean,
+  allowedRoles: string[] | null,
 ): Promise<{ owner: OwnerContext; admin: SupabaseClient } | { response: Response }> {
   const token = getBearerToken(request);
   if (!token) return { response: jsonError("Sign in to continue.", 401) };
@@ -59,13 +59,13 @@ async function requireMembership(
   if (!membership || membership.status !== "active") {
     return {
       response: jsonError(
-        ownerOnly ? "Only an active organization owner can manage these settings." : "You do not have access to this organization.",
+        allowedRoles ? "Only an active owner or admin can manage these settings." : "You do not have access to this organization.",
         403,
       ),
     };
   }
-  if (ownerOnly && membership.role !== "owner") {
-    return { response: jsonError("Only an active organization owner can manage these settings.", 403) };
+  if (allowedRoles && !allowedRoles.includes(membership.role)) {
+    return { response: jsonError("Only an active owner or admin can manage these settings.", 403) };
   }
 
   return {
@@ -80,10 +80,15 @@ async function requireMembership(
 
 /** Verify the caller is an active owner of the target organization. */
 export function requireActiveOwner(request: Request, organizationId: unknown) {
-  return requireMembership(request, organizationId, true);
+  return requireMembership(request, organizationId, ["owner"]);
+}
+
+/** Verify the caller is an active owner or admin of the target organization. */
+export function requireActiveManager(request: Request, organizationId: unknown) {
+  return requireMembership(request, organizationId, ["owner", "admin"]);
 }
 
 /** Verify the caller is an active member of the target organization. */
 export function requireActiveMember(request: Request, organizationId: unknown) {
-  return requireMembership(request, organizationId, false);
+  return requireMembership(request, organizationId, null);
 }

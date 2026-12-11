@@ -171,6 +171,7 @@ export function OpportunityDetailDrawer() {
   );
 
   const isClosed = opportunity?.stage === "Closed Won" || opportunity?.stage === "Closed Lost";
+  const canCloseWon = membershipRole !== "sales_rep";
   const tone = opportunity ? closeDateTone(opportunity.expectedCloseDate, today) : "muted";
   const daysToClose = opportunity ? daysBetween(opportunity.expectedCloseDate, today) : 0;
 
@@ -339,7 +340,7 @@ export function OpportunityDetailDrawer() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {STAGE_ORDER.map((stage) => (
+                        {STAGE_ORDER.filter((stage) => canCloseWon || stage !== "Closed Won").map((stage) => (
                           <SelectItem key={stage} value={stage}>
                             {stage}
                           </SelectItem>
@@ -374,7 +375,8 @@ export function OpportunityDetailDrawer() {
                       variant="outline"
                       size="sm"
                       onClick={() => markWon(opportunity.id)}
-                      disabled={opportunity.stage === "Closed Won"}
+                      disabled={!canCloseWon || opportunity.stage === "Closed Won"}
+                      title={canCloseWon ? undefined : "Only finance can close a deal as won after a payment."}
                     >
                       <Trophy className="h-3.5 w-3.5" />
                       Mark as Won
@@ -553,9 +555,15 @@ export function OpportunityDetailDrawer() {
               </div>
 
               <div className="flex shrink-0 gap-2 border-t border-border bg-muted/30 p-4">
-                <Button className="flex-1" onClick={() => markWon(opportunity.id)} variant="default">
+                <Button
+                  className="flex-1"
+                  onClick={() => markWon(opportunity.id)}
+                  variant="default"
+                  disabled={!canCloseWon}
+                  title={canCloseWon ? undefined : "Only finance can close a deal as won after a payment."}
+                >
                   <Trophy className="h-4 w-4" />
-                  Mark as Won
+                  {canCloseWon ? "Mark as Won" : "Mark as Won (finance only)"}
                 </Button>
                 <Button variant="outline" className="flex-1" onClick={() => openEditDialog(opportunity.id)}>
                   <Pencil className="h-4 w-4" />

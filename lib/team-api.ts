@@ -30,9 +30,9 @@ async function getAccessToken(): Promise<string | null> {
 }
 
 /**
- * Calls an owner-only /api/team/* route with the caller's access token.
- * The server independently verifies the caller is an active owner — this
- * helper never decides permissions itself.
+ * Calls an owner or admin /api/team/* route with the caller's access token.
+ * The server independently verifies the caller's role — this helper never
+ * decides permissions itself.
  */
 export async function callTeamRoute<T = Record<string, unknown>>(
   path: string,

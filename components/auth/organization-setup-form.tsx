@@ -76,7 +76,9 @@ export function OrganizationSetupForm({
   const [pending, setPending] = React.useState(false);
   const [tagStatus, setTagStatus] = React.useState<"idle" | "checking" | "available" | "taken" | "invalid" | "error">("idle");
   const [error, setError] = React.useState<string | null>(null);
-  const [inviteRows, setInviteRows] = React.useState<{ email: string; role: "admin" | "sales_rep" }[]>([]);
+  const [inviteRows, setInviteRows] = React.useState<
+    { email: string; role: "admin" | "finance" | "sales_rep" }[]
+  >([]);
   const tag = setup.tag.trim().toLowerCase();
   const tagValid = /^[a-z0-9-]{3,20}$/.test(tag);
 
@@ -143,6 +145,7 @@ export function OrganizationSetupForm({
             organizationId: result.organizationId,
             email: invite.email.trim().toLowerCase(),
             fullName: "",
+            role: invite.role,
             personalTarget: 0,
             targetPeriod: "monthly",
             skipEmail: true,
@@ -357,7 +360,7 @@ export function OrganizationSetupForm({
         <section className="space-y-3 border-t border-border pt-5">
           <div>
             <h3 className="text-sm font-semibold">Invite team members (optional)</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Add emails now. Choose admin or sales rep for each. You can skip this and invite later.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Add emails now. Choose admin, finance or sales rep for each. You can skip this and invite later.</p>
           </div>
           <div className="space-y-2">
             {inviteRows.map((row, index) => (
@@ -378,11 +381,15 @@ export function OrganizationSetupForm({
                   value={row.role}
                   onChange={(event) => {
                     const next = [...inviteRows];
-                    next[index] = { ...next[index], role: event.target.value as "admin" | "sales_rep" };
+                    next[index] = {
+                      ...next[index],
+                      role: event.target.value as "admin" | "finance" | "sales_rep",
+                    };
                     setInviteRows(next);
                   }}
                 >
                   <option value="admin">Admin</option>
+                  <option value="finance">Finance</option>
                   <option value="sales_rep">Sales rep</option>
                 </select>
                 <Button

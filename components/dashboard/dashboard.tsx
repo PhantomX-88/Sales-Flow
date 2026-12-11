@@ -11,6 +11,7 @@ import { ForecastView } from "@/components/dashboard/forecast-view";
 import { ChurnView } from "@/components/dashboard/churn-view";
 import { DailyFxModal } from "@/components/dashboard/daily-fx-modal";
 import { ImportDialog } from "@/components/dashboard/import-dialog";
+import { InvoicesView } from "@/components/dashboard/invoices-view";
 import { OpportunityDetailDrawer } from "@/components/dashboard/opportunity-detail-drawer";
 import { OpportunityFormDialog } from "@/components/dashboard/opportunity-form-dialog";
 import { OverviewView } from "@/components/dashboard/overview-view";
@@ -43,6 +44,8 @@ function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: "profile" | "
       return <TeamView />;
     case "approvals":
       return <ApprovalsView />;
+    case "invoices":
+      return <InvoicesView />;
     case "churn":
       return <ChurnView />;
     case "settings":

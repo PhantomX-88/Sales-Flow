@@ -13,6 +13,7 @@ import {
   LogOut,
   LayoutDashboard,
   ListChecks,
+  ReceiptText,
   KanbanSquare,
   Plus,
   RotateCcw,
@@ -62,7 +63,21 @@ export const SIDEBAR_WIDTH = 76;
 function useNavSections(): { label: string; items: NavItem[] }[] {
   const { tasks, pendingDeletionCount } = usePipeline();
   const { membershipRole } = useAuth();
-  const isOwner = membershipRole === "owner";
+  const isManager = membershipRole === "owner" || membershipRole === "admin";
+
+  // The finance team works from one place: invoices and the money on them.
+  if (membershipRole === "finance") {
+    return [
+      {
+        label: "Finance",
+        items: [{ key: "invoices", label: "Invoices", icon: ReceiptText }],
+      },
+      {
+        label: "Account",
+        items: [{ key: "settings", label: "Settings", icon: Settings }],
+      },
+    ];
+  }
 
   return [
     {
@@ -73,15 +88,16 @@ function useNavSections(): { label: string; items: NavItem[] }[] {
         { key: "accounts", label: "Customers", icon: Building2 },
         { key: "activities", label: "Activity feed", icon: Activity },
         { key: "forecast", label: "Growth", icon: TrendingUp },
-        ...(isOwner ? [{ key: "churn" as const, label: "Churn", icon: TrendingDown }] : []),
+        ...(isManager ? [{ key: "churn" as const, label: "Churn", icon: TrendingDown }] : []),
       ],
     },
     {
       label: "Management",
       items: [
         { key: "tasks", label: "Schedule", icon: ListChecks, badge: tasks.length },
-        ...(isOwner
+        ...(isManager
           ? [
+              { key: "invoices" as const, label: "Invoices", icon: ReceiptText },
               { key: "team" as const, label: "Team", icon: Users },
               {
                 key: "approvals" as const,

@@ -457,6 +457,8 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
   );
   const organizationOwnerNames = React.useMemo(() => organizationOwners.map((owner) => owner.name), [organizationOwners]);
   const [logActivityIntent, setLogActivityIntent] = React.useState<string | null>(null);
+  /** Bumped by "salesflow:data-changed" so a finance payment refreshes deals. */
+  const [dataRefreshToken, setDataRefreshToken] = React.useState(0);
   const [personalTarget, setPersonalTarget] = React.useState<{ amount: number; period: string } | null>(null);
 
   const [searchQuery, setSearchQueryState] = React.useState("");
@@ -590,11 +592,21 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
                   (profile) => [profile.id, profile.full_name?.trim() ?? ""],
                 ),
               );
-              setMemberNames(
-                memberRows.map((row) => ({
-                  userId: row.user_id,
-                  fullName: namesById.get(row.user_id) || displayName || "Team member",
-                })),
+              const nextMemberNames = memberRows.map((row) => ({
+                userId: row.user_id,
+                fullName: namesById.get(row.user_id) || displayName || "Team member",
+              }));
+              // Keep the same array when nothing changed: the 30-second reload
+              // must not reset open forms that depend on the owner list.
+              setMemberNames((current) =>
+                current.length === nextMemberNames.length &&
+                current.every(
+                  (member, index) =>
+                    member.userId === nextMemberNames[index].userId &&
+                    member.fullName === nextMemberNames[index].fullName,
+                )
+                  ? current
+                  : nextMemberNames,
               );
             }
           } else if (userId && displayName) {
@@ -632,7 +644,20 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       window.clearInterval(refreshTimer);
     };
-  }, [displayName, isAuthenticated, isReady, organizationId, membershipRole, userId]);
+  }, [dataRefreshToken, displayName, isAuthenticated, isReady, organizationId, membershipRole, userId]);
+
+  React.useEffect(() => {
+    const handleDataChanged = () => setDataRefreshToken((current) => current + 1);
+    window.addEventListener("salesflow:data-changed", handleDataChanged);
+    return () => window.removeEventListener("salesflow:data-changed", handleDataChanged);
+  }, []);
+
+  // The finance team works from the invoice list, so send them there.
+  React.useEffect(() => {
+    if (membershipRole === "finance") {
+      setView((current) => (current === "overview" ? "invoices" : current));
+    }
+  }, [membershipRole]);
 
   React.useEffect(() => {
     if (!organizationId) return;
@@ -1016,6 +1041,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
 
   const createOpportunity = React.useCallback(
     async (draft: OpportunityDraft) => {
+      if (draft.stage === "Closed Won" && membershipRole === "sales_rep") {
+        toast({
+          title: "You cannot close a deal as won.",
+          description: "Finance records the payment and closes the deal. You can mark it as closed lost.",
+          variant: "destructive",
+        });
+        return false;
+      }
       let activeOrganizationId = organizationId;
       if (!activeOrganizationId) {
         const resolved = await resolveOrganization();
@@ -1095,7 +1128,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       setCreateOpen(false);
       return true;
     },
-    [displayName, memberNames, pushActivity, resolveAccountContact, resolveOrganization, organizationId, userId],
+    [displayName, memberNames, membershipRole, pushActivity, resolveAccountContact, resolveOrganization, organizationId, userId],
   );
 
   const checkDuplicateOpportunity = React.useCallback(
@@ -1125,6 +1158,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       }
       const existing = opportunities.find((opportunity) => opportunity.id === id);
       if (!existing) return false;
+      if (draft.stage === "Closed Won" && membershipRole === "sales_rep") {
+        toast({
+          title: "You cannot close a deal as won.",
+          description: "Finance records the payment and closes the deal. You can mark it as closed lost.",
+          variant: "destructive",
+        });
+        return false;
+      }
 
       const previousStage = existing.stage;
       const links = await resolveAccountContact(draft, organizationId);
@@ -1170,7 +1211,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       });
       return true;
     },
-    [opportunities, pushActivity, resolveAccountContact, organizationId],
+    [membershipRole, opportunities, pushActivity, resolveAccountContact, organizationId],
   );
 
   const moveStage = React.useCallback(
@@ -1178,6 +1219,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       if (!organizationId) return;
       const existing = opportunities.find((opportunity) => opportunity.id === id);
       if (!existing || existing.stage === stage) return;
+      if (stage === "Closed Won" && membershipRole === "sales_rep") {
+        toast({
+          title: "You cannot close a deal as won.",
+          description: "Finance records the payment and closes the deal. You can mark it as closed lost.",
+          variant: "destructive",
+        });
+        return;
+      }
 
       const isClosedStage = stage === "Closed Won" || stage === "Closed Lost";
       const keepProbability = isProbabilityOverridden(existing) && !isClosedStage;
@@ -1226,7 +1275,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
         variant: stage === "Closed Lost" ? "destructive" : "success",
       });
     },
-    [displayName, opportunities, pushActivity, organizationId],
+    [displayName, membershipRole, opportunities, pushActivity, organizationId],
   );
 
   const recordOpportunityPayment = React.useCallback(
@@ -1353,6 +1402,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
       if (!organizationId) return;
       const existing = opportunities.find((opportunity) => opportunity.id === id);
       if (!existing || existing.stage === stage) return;
+      if (stage === "Closed Won" && membershipRole === "sales_rep") {
+        toast({
+          title: "You cannot close a deal as won.",
+          description: "Finance records the payment and closes the deal. You can mark it as closed lost.",
+          variant: "destructive",
+        });
+        return;
+      }
       const { data: saved, error } = await getSupabaseClient()
         .from("opportunities")
         .update({ stage, probability: defaultProbabilityFor(stage), closed_date: TODAY, last_activity: "Just now" })
@@ -1396,7 +1453,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
         variant: stage === "Closed Won" ? "success" : "destructive",
       });
     },
-    [currency, opportunities, pushActivity, organizationId],
+    [currency, membershipRole, opportunities, pushActivity, organizationId],
   );
 
   const markWon = React.useCallback((id: string) => closeDeal(id, "Closed Won"), [closeDeal]);
@@ -2000,6 +2057,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     () => (eligibleOwners.length ? eligibleOwners : configuredOwnerNames),
     [eligibleOwners],
   );
+  // A rep never drops a card into Closed Won — finance closes it after payment.
+  const kanbanStages = React.useMemo(
+    () =>
+      membershipRole === "sales_rep"
+        ? KANBAN_STAGES.filter((stage) => stage !== "Closed Won")
+        : KANBAN_STAGES,
+    [membershipRole],
+  );
 
   const value: PipelineContextValue = {
     metadata: { ...dataset.metadata, currency },
@@ -2007,7 +2072,7 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     owners: organizationOwners,
     stages: dataset.stages,
     monthlyRevenue,
-    kanbanStages: KANBAN_STAGES,
+    kanbanStages,
     ownerNames,
     today: TODAY,
     isLoading,

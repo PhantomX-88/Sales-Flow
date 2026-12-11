@@ -312,6 +312,7 @@ export type DashboardView =
   | "tasks"
   | "team"
   | "approvals"
+  | "invoices"
   | "churn"
   | "settings";
 
@@ -333,7 +334,41 @@ export interface OpportunityDraft {
   contactId?: string;
 }
 
-export type InvoiceStatus = "pending_approval" | "approved" | "rejected" | "sent";
+export type InvoiceStatus =
+  | "pending_approval"
+  | "approved"
+  | "rejected"
+  | "sent"
+  | "part_paid"
+  | "paid";
+
+export type PaymentTerms =
+  | "due_on_receipt"
+  | "net_15"
+  | "net_30"
+  | "net_60"
+  | "installments";
+
+export interface InvoiceInstallment {
+  id: string;
+  invoiceId: string;
+  sequence: number;
+  dueDate: string;
+  amount: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  organizationId: string;
+  invoiceId: string;
+  amount: number;
+  paidAt: string;
+  method: string;
+  reference?: string;
+  note?: string;
+  recordedBy: string;
+  createdAt: string;
+}
 
 export interface InvoiceRecord {
   id: string;
@@ -347,8 +382,12 @@ export interface InvoiceRecord {
   subtotal: number;
   totalAmount: number;
   dueDate: string;
+  paymentTerms?: PaymentTerms;
   notes?: string;
   status: InvoiceStatus;
+  /** Sum of all matched payments. */
+  amountPaid?: number;
+  paidAt?: string;
   createdBy: string;
   createdAt: string;
 }

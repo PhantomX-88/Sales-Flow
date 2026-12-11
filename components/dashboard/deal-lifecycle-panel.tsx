@@ -22,7 +22,9 @@ const isoToday = () => new Date().toISOString().slice(0, 10);
 export function DealLifecyclePanel({ opportunity }: { opportunity: Opportunity }) {
   const { organizationId, userId, membershipRole } = useAuth();
   const { currency, moveStage, recordOpportunityPayment } = usePipeline();
-  const isAdmin = membershipRole === "owner";
+  const isAdmin = membershipRole === "owner" || membershipRole === "admin";
+  // Payments are matched to invoices on the finance page, never by a rep.
+  const canRecordPayments = membershipRole !== "sales_rep";
   const [invoices, setInvoices] = React.useState<InvoiceRecord[]>([]);
   const [churn, setChurn] = React.useState<ChurnRecord[]>([]);
   const [invoiceOpen, setInvoiceOpen] = React.useState(false);
@@ -221,7 +223,7 @@ export function DealLifecyclePanel({ opportunity }: { opportunity: Opportunity }
       </div>
       {opportunity.stage === "Closed Won" ? <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{formatCurrency(opportunity.amountPaid ?? 0, currency)} received</p><p className="text-xs text-muted-foreground">of {formatCurrency(opportunity.value, currency)} deal value · {formatCurrency(Math.max(opportunity.value - (opportunity.amountPaid ?? 0), 0), currency)} outstanding</p></div><Badge variant={(opportunity.amountPaid ?? 0) >= opportunity.value ? "success" : "secondary"}>{(opportunity.amountPaid ?? 0) >= opportunity.value ? "Paid in full" : "Payment plan"}</Badge></div>
-        {(opportunity.amountPaid ?? 0) < opportunity.value ? <form className="space-y-3 border-t border-border pt-3" onSubmit={recordPayment}>
+        {canRecordPayments && (opportunity.amountPaid ?? 0) < opportunity.value ? <form className="space-y-3 border-t border-border pt-3" onSubmit={recordPayment}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor={`payment-${opportunity.id}`}>Payment received</Label><Input id={`payment-${opportunity.id}`} type="number" min="0.01" step="0.01" max={opportunity.value - (opportunity.amountPaid ?? 0)} value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required /></div>
           <div className="space-y-1"><Label htmlFor={`frequency-${opportunity.id}`}>Schedule</Label><select id={`frequency-${opportunity.id}`} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={paymentFrequency} onChange={(e) => setPaymentFrequency(e.target.value as NonNullable<Opportunity["paymentFrequency"]>)}><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="triannual">Three times a year</option><option value="biannual">Twice a year</option></select></div></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor={`installment-${opportunity.id}`}>Installment amount</Label><Input id={`installment-${opportunity.id}`} type="number" min="0.01" max={opportunity.value - (opportunity.amountPaid ?? 0) - Number(paymentAmount || 0)} step="0.01" value={installmentAmount} onChange={(e) => setInstallmentAmount(e.target.value)} required={Number(paymentAmount || 0) + (opportunity.amountPaid ?? 0) < opportunity.value} /></div><div className="space-y-1"><Label htmlFor={`next-payment-${opportunity.id}`}>Next payment date</Label><Input id={`next-payment-${opportunity.id}`} type="date" value={nextPaymentDate} onChange={(e) => setNextPaymentDate(e.target.value)} required={Number(paymentAmount || 0) + (opportunity.amountPaid ?? 0) < opportunity.value} /></div></div>

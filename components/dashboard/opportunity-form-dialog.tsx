@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -105,23 +106,37 @@ export function OpportunityFormDialog({
 }: OpportunityFormDialogProps) {
   const { checkDuplicateOpportunity, createOpportunity, updateOpportunity, ownerNames, metadata, currency, accountRecords, contactRecords } =
     usePipeline();
+  const { membershipRole } = useAuth();
   const isEdit = Boolean(opportunity);
+  /** Sales reps never pick Closed Won — finance closes it after a payment. */
+  const canCloseWon = membershipRole !== "sales_rep";
+  const stageOptions = React.useMemo(
+    () => STAGE_ORDER.filter((stage) => canCloseWon || stage !== "Closed Won"),
+    [canCloseWon],
+  );
   const [draft, setDraft] = React.useState<OpportunityDraft>(() => emptyDraft(ownerNames[0] ?? ""));
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [probabilityTouched, setProbabilityTouched] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const submitLock = React.useRef(false);
+  // The owner list changes when the workspace reloads. Reading it through a
+  // ref keeps that reload from resetting a half-typed form.
+  const defaultValue = React.useRef({ owner: ownerNames[0] ?? "", opportunity });
+  defaultValue.current = { owner: ownerNames[0] ?? "", opportunity };
 
   React.useEffect(() => {
     if (!open) return;
-    setDraft(opportunity ? draftFromOpportunity(opportunity) : emptyDraft(ownerNames[0] ?? ""));
+    const current = defaultValue.current;
+    setDraft(
+      current.opportunity ? draftFromOpportunity(current.opportunity) : emptyDraft(current.owner),
+    );
     setErrors({});
     setProbabilityTouched(false);
     setIsSaving(false);
     setSubmitError(null);
     submitLock.current = false;
-  }, [open, opportunity, ownerNames]);
+  }, [open, opportunity?.id]);
 
   const update = <K extends keyof OpportunityDraft>(key: K, value: OpportunityDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -335,7 +350,7 @@ export function OpportunityFormDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {STAGE_ORDER.map((stage) => (
+                  {stageOptions.map((stage) => (
                     <SelectItem key={stage} value={stage}>
                       {stage}
                     </SelectItem>

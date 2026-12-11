@@ -1,12 +1,12 @@
 import { jsonError } from "@/lib/server/http";
-import { requireActiveOwner } from "@/lib/server/auth";
+import { requireActiveManager } from "@/lib/server/auth";
 import { resolveSiteUrl, sendInvitationEmail } from "@/lib/server/mailer";
 import { generateInviteToken, hashInviteToken } from "@/lib/server/tokens";
 
 const MAX_SENDS_PER_INVITE = 4; // 1 initial send + 3 resends
 
 /**
- * POST /api/team/resend — owner only.
+ * POST /api/team/resend — owner or admin only.
  * Issues a NEW token (invalidating the previous link), extends expiry by
  * 3 hours, increments send_count and re-emails. Capped at 3 resends.
  */
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return jsonError("Invalid JSON body.", 400);
 
-    const gate = await requireActiveOwner(request, body.organizationId);
+    const gate = await requireActiveManager(request, body.organizationId);
     if ("response" in gate) return gate.response;
     const { owner, admin } = gate;
     const organizationId = String(body.organizationId);
