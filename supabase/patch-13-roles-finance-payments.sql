@@ -85,7 +85,9 @@ set search_path = public, pg_temp
 as $func$
 declare
   caller_id uuid := auth.uid();
-  current_role text;
+  -- Never name this `current_role`: that is a SQL keyword and resolves to the
+  -- caller's database role, not to the member row.
+  previous_role text;
 begin
   if caller_id is null then
     raise exception 'Not authenticated.';
@@ -97,19 +99,19 @@ begin
     raise exception 'Only an active owner or admin can change roles.';
   end if;
 
-  select role into current_role
+  select role into previous_role
   from public.organization_members
   where organization_id = target_organization_id
     and user_id = target_user_id
   for update;
 
-  if current_role is null then
+  if previous_role is null then
     raise exception 'That person is not a member of this organization.';
   end if;
-  if current_role = 'owner' then
+  if previous_role = 'owner' then
     raise exception 'The owner role cannot be changed.';
   end if;
-  if current_role = new_role then
+  if previous_role = new_role then
     return true;
   end if;
 
@@ -125,7 +127,7 @@ begin
     'member.role_changed',
     'organization_member',
     target_user_id,
-    jsonb_build_object('from', current_role, 'to', new_role)
+    jsonb_build_object('from', previous_role, 'to', new_role)
   );
 
   return true;
@@ -413,14 +415,16 @@ begin
     raise exception 'Approve the invoice before you record a payment.';
   end if;
 
-  v_paid := coalesce(v_invoice.amount_paid, 0) + p_amount;
-  if v_paid > v_invoice.total_amount then
+  -- The payment rows are the source of truth, not the cached invoice column.
+  select coalesce(sum(amount), 0) into v_paid
+  from public.payments
+  where invoice_id = v_invoice.id;
+
+  if v_paid + p_amount > v_invoice.total_amount then
     raise exception 'The payment is more than the invoice balance.';
   end if;
 
   v_date := coalesce(p_paid_at, current_date);
-  v_balance := v_invoice.total_amount - v_paid;
-  v_status := case when v_balance <= 0 then 'paid' else 'part_paid' end;
 
   insert into public.payments (
     organization_id, invoice_id, amount, paid_at, method, reference, note, recorded_by
@@ -435,6 +439,13 @@ begin
     nullif(p_note, ''),
     auth.uid()
   );
+
+  select coalesce(sum(amount), 0) into v_paid
+  from public.payments
+  where invoice_id = v_invoice.id;
+
+  v_balance := v_invoice.total_amount - v_paid;
+  v_status := case when v_balance <= 0 then 'paid' else 'part_paid' end;
 
   update public.invoices
   set amount_paid = v_paid,
@@ -610,8 +621,10 @@ begin
   end if;
 
   v_due := coalesce(p_first_due, v_invoice.due_date, current_date);
+  -- Never plan more parts than there are cents: that would make a zero row.
   v_parts := case
-    when p_terms = 'installments' then greatest(1, least(coalesce(p_count, 1), 24))
+    when p_terms = 'installments' then
+      greatest(1, least(coalesce(p_count, 1), 24, floor(v_balance * 100)::int))
     else 1
   end;
 
