@@ -412,6 +412,10 @@ export function InvoicesView() {
 
         {isLoading ? (
           <p className="px-5 py-8 text-sm text-muted-foreground">Loading invoices…</p>
+        ) : loadError ? (
+          <p className="px-5 py-8 text-sm text-muted-foreground">
+            The invoice list is not ready yet. Fix the problem above, then reload.
+          </p>
         ) : invoices.length === 0 ? (
           <EmptyState
             title="No invoices yet"
