@@ -314,6 +314,8 @@ export type DashboardView =
   | "approvals"
   | "invoices"
   | "churn"
+  | "reports"
+  | "audit"
   | "settings";
 
 export interface OpportunityDraft {
@@ -368,6 +370,9 @@ export interface PaymentRecord {
   note?: string;
   recordedBy: string;
   createdAt: string;
+  /** Set when finance voids the payment; a voided row no longer counts. */
+  voidedAt?: string;
+  voidReason?: string;
 }
 
 export interface InvoiceRecord {

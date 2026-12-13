@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { AccountsView } from "@/components/dashboard/accounts-view";
 import { ActivitiesView } from "@/components/dashboard/activities-view";
 import { ApprovalsView } from "@/components/dashboard/approvals-view";
+import { AuditView } from "@/components/dashboard/audit-view";
 import { ForecastView } from "@/components/dashboard/forecast-view";
 import { ChurnView } from "@/components/dashboard/churn-view";
 import { DailyFxModal } from "@/components/dashboard/daily-fx-modal";
@@ -16,6 +17,7 @@ import { OpportunityDetailDrawer } from "@/components/dashboard/opportunity-deta
 import { OpportunityFormDialog } from "@/components/dashboard/opportunity-form-dialog";
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { PipelineView } from "@/components/dashboard/pipeline-view";
+import { ReportsView } from "@/components/dashboard/reports-view";
 import { PipelineProvider, usePipeline } from "@/components/dashboard/pipeline-provider";
 import { SettingsView } from "@/components/dashboard/settings-view";
 import { SIDEBAR_WIDTH, Sidebar, SidebarContent } from "@/components/dashboard/sidebar";
@@ -48,6 +50,10 @@ function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: "profile" | "
       return <InvoicesView />;
     case "churn":
       return <ChurnView />;
+    case "reports":
+      return <ReportsView />;
+    case "audit":
+      return <AuditView />;
     case "settings":
       return <SettingsView initialTab={initialSettingsTab} />;
     case "overview":

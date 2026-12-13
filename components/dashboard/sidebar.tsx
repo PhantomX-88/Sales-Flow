@@ -4,9 +4,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  BarChart3,
   Building2,
   CalendarClock,
   CalendarDays,
+  History,
   TrendingDown,
   ChevronUp,
   Download,
@@ -88,7 +90,12 @@ function useNavSections(): { label: string; items: NavItem[] }[] {
         { key: "accounts", label: "Customers", icon: Building2 },
         { key: "activities", label: "Activity feed", icon: Activity },
         { key: "forecast", label: "Growth", icon: TrendingUp },
-        ...(isManager ? [{ key: "churn" as const, label: "Churn", icon: TrendingDown }] : []),
+        ...(isManager
+          ? [
+              { key: "churn" as const, label: "Churn", icon: TrendingDown },
+              { key: "reports" as const, label: "Reports", icon: BarChart3 },
+            ]
+          : []),
       ],
     },
     {
@@ -105,6 +112,7 @@ function useNavSections(): { label: string; items: NavItem[] }[] {
                 icon: ShieldCheck,
                 badge: pendingDeletionCount || undefined,
               },
+              { key: "audit" as const, label: "Audit log", icon: History },
             ]
           : []),
         { key: "settings", label: "Settings", icon: Settings },
