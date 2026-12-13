@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
     const { data: invitation, error: lookupError } = await admin
       .from("invitations")
-      .select("id, email, status, send_count, organization_id")
+      .select("id, email, role, status, send_count, organization_id")
       .eq("id", invitationId)
       .eq("organization_id", organizationId)
       .maybeSingle();
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
             inviterName: inviterProfile?.full_name ?? "",
             acceptUrl,
             expiresAt: updated.expires_at,
+            role: invitation.role ?? "sales_rep",
           })
         : {
             sent: false,

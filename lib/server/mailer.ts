@@ -5,6 +5,15 @@ export interface InvitationEmailInput {
   inviterName: string;
   acceptUrl: string;
   expiresAt: string;
+  role?: string;
+}
+
+/** The email names the role the owner picked, never a fixed label. */
+function invitationRoleLabel(role?: string): string {
+  if (role === "admin") return "an admin";
+  if (role === "finance") return "a finance user";
+  if (role === "sales_rep") return "a sales representative";
+  return "a team member";
 }
 
 /** Uses a configured public origin in production; request headers are untrusted. */
@@ -63,7 +72,7 @@ function invitationHtml(input: InvitationEmailInput): string {
   const tagLine = input.organizationTag ? ` (${escapeHtml(input.organizationTag)})` : "";
   const expiry = new Date(input.expiresAt).toUTCString();
   return [
-    `<p>${escapeHtml(input.inviterName || "A team owner")} invited you to join <strong>${org}</strong>${tagLine} on SalesFlow as a sales representative.</p>`,
+    `<p>${escapeHtml(input.inviterName || "A team owner")} invited you to join <strong>${org}</strong>${tagLine} on SalesFlow as ${invitationRoleLabel(input.role)}.</p>`,
     `<p><a href="${escapeHtml(input.acceptUrl)}">Accept your invitation</a></p>`,
     `<p>This link expires on ${expiry}. If you were not expecting it, you can ignore this email.</p>`,
   ].join("\n");
@@ -96,7 +105,7 @@ export async function sendInvitationEmail(
         subject: `Join ${input.organizationName || "your team"} on SalesFlow`,
         html: invitationHtml(input),
         text: [
-          `${input.inviterName || "A team owner"} invited you to join ${input.organizationName} on SalesFlow as a sales representative.`,
+          `${input.inviterName || "A team owner"} invited you to join ${input.organizationName} on SalesFlow as ${invitationRoleLabel(input.role)}.`,
           `Accept your invitation: ${input.acceptUrl}`,
           `This link expires on ${new Date(input.expiresAt).toUTCString()}.`,
         ].join("\n\n"),

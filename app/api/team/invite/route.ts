@@ -182,6 +182,7 @@ export async function POST(request: Request) {
             inviterName: inviterProfile?.full_name ?? "",
             acceptUrl,
             expiresAt: invitation.expires_at,
+            role,
           })
         : {
             sent: false,

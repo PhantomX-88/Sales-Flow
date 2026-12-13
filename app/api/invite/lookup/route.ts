@@ -15,7 +15,8 @@ function noStoreError(message: string, status: number): Response {
  * GET /api/invite/lookup?token=RAW — public, token-possession based.
  *
  * Validates the raw token by its SHA-256 hash and returns only what the
- * accept screen needs: the company name/tag and the LOCKED invited email.
+ * accept screen needs: the company name/tag, the invited role and the
+ * LOCKED invited email.
  * Performs the on-read expiry check (pending + past due → expired).
  */
 export async function GET(request: Request) {
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
 
     const { data: invitation, error } = await admin
       .from("invitations")
-      .select("id, email, status, expires_at, organizations(name, tag)")
+      .select("id, email, role, status, expires_at, organizations(name, tag)")
       .eq("token_hash", hashInviteToken(token))
       .maybeSingle();
     if (error) return noStoreError("Could not look up this invitation.", 500);
@@ -65,6 +66,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         email: invitation.email,
+        role: invitation.role ?? "sales_rep",
         organizationName: organization?.name ?? "",
         organizationTag: organization?.tag ?? "",
         expiresAt: invitation.expires_at,

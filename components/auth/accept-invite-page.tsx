@@ -14,9 +14,18 @@ import { getSupabaseClient } from "@/lib/supabase";
 
 interface LookupInfo {
   email: string;
+  role: string;
   organizationName: string;
   organizationTag: string;
   expiresAt: string;
+}
+
+/** The invite card names the role the owner picked, never a fixed label. */
+function invitedRoleLabel(role: string): string {
+  if (role === "admin") return "an admin";
+  if (role === "finance") return "a finance user";
+  if (role === "sales_rep") return "a sales representative";
+  return "a team member";
 }
 
 type LookupState =
@@ -71,6 +80,7 @@ export function AcceptInvitePage() {
           kind: "valid",
           info: {
             email: String(json.email),
+            role: String(json.role ?? "sales_rep"),
             organizationName: String(json.organizationName ?? ""),
             organizationTag: String(json.organizationTag ?? ""),
             expiresAt: String(json.expiresAt ?? ""),
@@ -340,7 +350,7 @@ export function AcceptInvitePage() {
             </span>
             <h1 className="text-2xl font-semibold tracking-tight">Join {info.organizationName}</h1>
             <p className="text-sm text-muted-foreground">
-              You were invited to join as a sales representative
+              You were invited to join as {invitedRoleLabel(info.role)}
               {info.organizationTag ? (
                 <>
                   {" "}

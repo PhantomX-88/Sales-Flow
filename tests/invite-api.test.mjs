@@ -89,6 +89,7 @@ test("full flow: invite → lookup → duplicate 409 → revoke → 410 → rese
   assert.equal(info.status, 200, JSON.stringify(info.json));
   assert.equal(info.json.email, email);
   assert.ok(info.json.organizationName.length > 0);
+  assert.equal(info.json.role, "sales_rep");
 
   const duplicate = await post("/api/team/invite", { organizationId: ORG_ID, email });
   assert.equal(duplicate.status, 409);
