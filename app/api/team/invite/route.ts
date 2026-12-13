@@ -162,6 +162,12 @@ export async function POST(request: Request) {
       if (insertError?.code === "23505") {
         return jsonError("A pending invitation already exists for that email.", 409);
       }
+      if (insertError?.code === "23514") {
+        return jsonError(
+          "The database does not allow this role yet. Run supabase/patch-13-roles-finance-payments.sql on the database, then try again.",
+          409,
+        );
+      }
       return jsonError("The invitation could not be created. Try again later.", 500);
     }
 
