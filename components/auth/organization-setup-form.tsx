@@ -138,20 +138,27 @@ export function OrganizationSetupForm({
     }
 
     if (!settingsMode) {
-      const validInvites = inviteRows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()));
-      for (const invite of validInvites) {
-        try {
-          await callTeamRoute("/api/team/invite", {
-            organizationId: result.organizationId,
-            email: invite.email.trim().toLowerCase(),
-            fullName: "",
-            role: invite.role,
-            personalTarget: 0,
-            targetPeriod: "monthly",
-            skipEmail: true,
-          });
-        } catch {
-          // Optional invites must not block onboarding completion.
+      // Guard against a non-UUID organization id. The invite route rejects
+      // anything else with 400, and these invites are optional, so skip them
+      // rather than producing stray errors in the network log.
+      const organizationId = result.organizationId;
+      const isUuid = typeof organizationId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(organizationId);
+      if (isUuid) {
+        const validInvites = inviteRows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()));
+        for (const invite of validInvites) {
+          try {
+            await callTeamRoute("/api/team/invite", {
+              organizationId,
+              email: invite.email.trim().toLowerCase(),
+              fullName: "",
+              role: invite.role,
+              personalTarget: 0,
+              targetPeriod: "monthly",
+              skipEmail: true,
+            });
+          } catch {
+            // Optional invites must not block onboarding completion.
+          }
         }
       }
     }
