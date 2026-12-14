@@ -24,7 +24,7 @@ import type { ActivityType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const ACTIVITY_STYLES: Record<ActivityType, { icon: LucideIcon; className: string }> = {
-  proposal: { icon: FileText, className: "bg-blue-50 text-blue-600" },
+  proposal: { icon: FileText, className: "bg-primary-soft text-primary" },
   stage_change: { icon: ArrowRightLeft, className: "bg-indigo-50 text-indigo-600" },
   lead: { icon: UserPlus, className: "bg-sky-50 text-sky-600" },
   overdue: { icon: TriangleAlert, className: "icon-soft-warning" },

@@ -127,14 +127,35 @@ export function DealLifecyclePanel({ opportunity }: { opportunity: Opportunity }
     if (!organizationId || !userId) return;
     setSaving(true);
     const status = isAdmin ? "approved" : "pending_approval";
-    const { error } = await getSupabaseClient().from("invoices").insert({
+    const { data: inserted, error } = await getSupabaseClient().from("invoices").insert({
       organization_id: organizationId, opportunity_id: opportunity.id, invoice_number: invoiceNumber.trim(),
       description: description.trim(), amount: totalAmount, apply_vat: applyVat, vat_amount: vatAmount,
       subtotal, total_amount: totalAmount, due_date: dueDate,
       notes: invoiceNotes.trim() || null, status, created_by: userId,
-    });
+    }).select("id").single();
     setSaving(false);
-    if (error) { toast({ title: "Invoice could not be saved.", description: error.message, variant: "destructive" }); return; }
+    if (error || !inserted) { toast({ title: "Invoice could not be saved.", description: error?.message, variant: "destructive" }); return; }
+    // Admin-approved invoices get the workspace default payment terms and an
+    // installment schedule straight away, so future payments are dated.
+    if (isAdmin) {
+      try {
+        const { data: settings } = await getSupabaseClient()
+          .from("organizations")
+          .select("default_payment_terms, default_installment_count")
+          .eq("id", organizationId)
+          .maybeSingle();
+        const terms = String(settings?.default_payment_terms ?? "net_30");
+        const count = Number(settings?.default_installment_count ?? 1);
+        await getSupabaseClient().rpc("set_invoice_payment_terms", {
+          p_invoice_id: inserted.id,
+          p_terms: terms,
+          p_first_due: dueDate,
+          p_count: terms === "installments" ? Math.trunc(count) : 1,
+        });
+      } catch {
+        // The invoice is saved. Terms can be set later from the finance page.
+      }
+    }
     setInvoiceOpen(false);
     await reload();
     if (opportunity.stage !== "Invoiced") void moveStage(opportunity.id, "Invoiced");

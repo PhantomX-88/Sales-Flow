@@ -73,15 +73,15 @@ export function PipelinePreview() {
         </dl>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[22rem] border-collapse text-left text-[13px]">
+          <table className="w-full table-fixed border-collapse text-left text-[13px]">
             <caption className="sr-only">Sample pipeline deals with stage, value and next step</caption>
             <thead>
               <tr className="border-b border-border text-2xs uppercase tracking-wide text-muted-foreground">
-                <th scope="col" className="py-2 pr-3 font-medium">Deal</th>
-                <th scope="col" className="py-2 pr-3 font-medium">Stage</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Value</th>
-                <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">Owner</th>
-                <th scope="col" className="py-2 font-medium">Next step</th>
+                <th scope="col" className="w-[30%] py-2 pr-3 font-medium">Deal</th>
+                <th scope="col" className="w-[20%] py-2 pr-3 font-medium">Stage</th>
+                <th scope="col" className="w-[20%] py-2 pr-3 text-right font-medium">Value</th>
+                <th scope="col" className="hidden w-[12%] py-2 pr-3 font-medium xl:table-cell">Owner</th>
+                <th scope="col" className="w-[22%] py-2 font-medium xl:w-[18%]">Next step</th>
               </tr>
             </thead>
             <tbody>
@@ -92,8 +92,8 @@ export function PipelinePreview() {
                   </th>
                   <td className="py-2.5 pr-3"><StageTag stage={deal.stage} /></td>
                   <td className="py-2.5 pr-3 text-right font-medium tabular">{formatCurrency(deal.value, "NGN")}</td>
-                  <td className="hidden py-2.5 pr-3 text-muted-foreground sm:table-cell">{deal.owner}</td>
-                  <td className={cn("py-2.5", deal.overdue ? "font-medium text-danger" : "text-muted-foreground")}>
+                  <td className="hidden py-2.5 pr-3 text-muted-foreground xl:table-cell">{deal.owner}</td>
+                  <td className={cn("py-2.5 break-words", deal.overdue ? "font-medium text-danger" : "text-muted-foreground")}>
                     {deal.next}
                   </td>
                 </tr>

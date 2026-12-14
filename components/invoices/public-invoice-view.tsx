@@ -2,6 +2,8 @@
 
 import { ArrowUpRight, Printer } from "lucide-react";
 
+import { installmentStates, type InstallmentState } from "@/lib/invoice-terms";
+
 export interface PublicInvoiceData {
   companyName: string;
   companyRegistrationNumber: string;
@@ -21,6 +23,7 @@ export interface PublicInvoiceData {
   totalDue: number;
   amountPaid: number;
   balanceRemaining: number;
+  installments?: { sequence: number; dueDate: string; amount: number }[];
   currency: "NGN" | "USD";
   client: {
     company: string;
@@ -56,6 +59,17 @@ function formatDate(value: string) {
 }
 
 export function PublicInvoiceView({ invoice }: { invoice: PublicInvoiceData }) {
+  const installmentStateList = invoice.installments && invoice.installments.length > 0
+    ? installmentStates(
+        invoice.installments.map((item) => ({
+          sequence: item.sequence,
+          dueDate: item.dueDate,
+          amount: item.amount,
+        })),
+        invoice.amountPaid,
+        new Date().toISOString().slice(0, 10),
+      )
+    : [];
   return (
     <main className="invoice-shell min-h-screen bg-slate-100 px-4 py-8 text-slate-900 sm:px-6">
       <nav className="invoice-screen-only mx-auto mb-5 flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
@@ -194,6 +208,35 @@ export function PublicInvoiceView({ invoice }: { invoice: PublicInvoiceData }) {
             </div>
           </dl>
         </section>
+
+        {invoice.installments && invoice.installments.length > 0 ? (
+          <section className="mt-6 rounded-lg border border-slate-200 p-4">
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Installment plan</h3>
+            <ul className="mt-3 space-y-2">
+              {invoice.installments.map((row, index) => {
+                const state = installmentStateList[index] as InstallmentState;
+                const color =
+                  state === "paid"
+                    ? "text-emerald-700"
+                    : state === "overdue"
+                      ? "text-red-700"
+                      : state === "due"
+                        ? "text-amber-700"
+                        : "text-slate-500";
+                return (
+                  <li key={row.sequence} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-slate-600">
+                      {row.sequence}. {formatDate(row.dueDate)}
+                    </span>
+                    <span className={`font-medium tabular-nums ${color}`}>
+                      {formatCurrency(row.amount, invoice.currency)} · {state}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
 
         <section className="mt-6 rounded-lg border border-slate-200 p-4">
           <h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Bank settlement instructions</h3>

@@ -4,115 +4,115 @@
 
 @layer base {
   :root {
-    /* Design tokens ------------------------------------------------------ */
-    --background: 42 39% 97%;
-    --foreground: 222 34% 15%;
+    /* Design tokens — Nordic Editorial (DESIGN.md) ----------------------- */
+    --background: 210 33% 98%; /* #f7f9fb */
+    --foreground: 213 64% 19%; /* #112d4e */
 
-    --card: 42 60% 99%;
-    --card-foreground: 222 34% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 213 64% 19%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 213 64% 19%;
 
-    --primary: 221 83% 53%; /* #2563EB */
-    --primary-foreground: 210 40% 98%;
-    --primary-soft: 214 95% 96%;
+    --primary: 213 47% 47%; /* #3f72af */
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 219 38% 90%; /* #dbe2ef */
 
-    --secondary: 40 27% 93%;
-    --secondary-foreground: 222 34% 15%;
+    --secondary: 210 33% 94%;
+    --secondary-foreground: 213 64% 19%;
 
-    --muted: 40 24% 93%;
-    --muted-foreground: 215 13% 46%;
+    --muted: 210 33% 95%; /* #edf2f7 */
+    --muted-foreground: 213 22% 38%;
 
-    --accent: 40 32% 94%;
-    --accent-foreground: 221 83% 45%;
+    --accent: 213 40% 93%;
+    --accent-foreground: 213 64% 25%;
 
-    --destructive: 350 89% 60%;
+    --destructive: 0 72% 45%; /* #DC2626 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 35 22% 87%;
-    --input: 35 22% 87%;
-    --ring: 221 83% 53%;
+    --border: 212 30% 88%;
+    --input: 212 30% 86%;
+    --ring: 213 47% 47%;
 
-    --success: 160 84% 39%;
+    --success: 142 76% 36%; /* #16A34A */
     --success-foreground: 0 0% 100%;
-    --success-soft: 152 76% 95%;
+    --success-soft: 142 60% 94%;
 
-    --warning: 32 95% 44%;
+    --warning: 32 95% 44%; /* #D97706 */
     --warning-foreground: 0 0% 100%;
-    --warning-soft: 48 96% 95%;
+    --warning-soft: 36 90% 94%;
 
-    --danger: 350 89% 60%;
+    --danger: 0 72% 45%; /* #DC2626 */
     --danger-foreground: 0 0% 100%;
-    --danger-soft: 356 100% 97%;
+    --danger-soft: 0 80% 96%;
 
-    --sidebar: 42 60% 99%;
-    --sidebar-foreground: 222 34% 15%;
-    --sidebar-accent: 40 32% 94%;
-    --sidebar-border: 35 22% 87%;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 213 64% 19%;
+    --sidebar-accent: 210 33% 95%;
+    --sidebar-border: 212 30% 89%;
 
     /* Chart palette (light) — mirrors the dark values defined in .dark */
-    --chart-grid: 214 32% 91%;
-    --chart-tick: 215 16% 47%;
+    --chart-grid: 212 30% 90%;
+    --chart-tick: 213 22% 40%;
 
-    --chart-pipeline: 221 83% 53%; /* #2563EB — matches --primary */
-    --chart-won: 160 84% 39%; /* #059669 — matches --success */
+    --chart-pipeline: 213 47% 47%; /* matches --primary */
+    --chart-won: 142 76% 36%; /* matches --success */
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
   }
 
   /* Dark theme tokens. Phase 6: shipped — light/dark/system toggle in the
      header (next-themes), persisted per browser via localStorage. */
   .dark {
-    --background: 222 47% 8%;
-    --foreground: 210 40% 98%;
+    --background: 213 45% 8%;
+    --foreground: 210 33% 96%;
 
-    --card: 222 40% 11%;
-    --card-foreground: 210 40% 98%;
+    --card: 213 40% 11%;
+    --card-foreground: 210 33% 96%;
 
-    --popover: 222 40% 11%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 213 40% 11%;
+    --popover-foreground: 210 33% 96%;
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --primary-soft: 217 33% 18%;
+    --primary: 213 55% 62%;
+    --primary-foreground: 213 45% 10%;
+    --primary-soft: 213 35% 20%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 213 33% 17%;
+    --secondary-foreground: 210 33% 96%;
 
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 213 33% 17%;
+    --muted-foreground: 213 20% 68%;
 
-    --accent: 217 33% 17%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 213 33% 18%;
+    --accent-foreground: 210 33% 96%;
 
-    --destructive: 0 63% 45%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 63% 52%;
+    --destructive-foreground: 210 33% 98%;
 
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 217 91% 60%;
+    --border: 213 30% 21%;
+    --input: 213 30% 21%;
+    --ring: 213 55% 62%;
 
-    --success: 160 84% 39%;
-    --success-soft: 160 40% 16%;
+    --success: 142 60% 48%;
+    --success-soft: 142 35% 16%;
 
-    --warning: 38 92% 50%;
-    --warning-soft: 38 40% 16%;
+    --warning: 36 90% 55%;
+    --warning-soft: 36 35% 17%;
 
-    --danger: 350 89% 60%;
-    --danger-soft: 350 40% 16%;
+    --danger: 0 70% 58%;
+    --danger-soft: 0 35% 18%;
 
-    --sidebar: 222 47% 9%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-accent: 217 33% 17%;
-    --sidebar-border: 217 33% 20%;
+    --sidebar: 213 45% 9%;
+    --sidebar-foreground: 210 33% 96%;
+    --sidebar-accent: 213 33% 17%;
+    --sidebar-border: 213 30% 20%;
 
     /* Chart palette (Recharts reads these at render time) */
-    --chart-grid: 217 33% 22%;
-    --chart-tick: 215 20% 65%;
+    --chart-grid: 213 30% 22%;
+    --chart-tick: 213 20% 68%;
 
-    --chart-pipeline: 217 91% 60%; /* #4F83F1 */
-    --chart-won: 160 62% 47%; /* #10B981 */
+    --chart-pipeline: 213 55% 62%;
+    --chart-won: 142 60% 48%;
   }
 
   * {
@@ -128,18 +128,33 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
   }
 
+  /* Editorial serif headings (DESIGN.md). Body copy stays in the UI font. */
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: Georgia, "Times New Roman", serif;
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background-color: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+
   .dashboard-canvas {
     background:
-      radial-gradient(ellipse at 12% 0%, hsl(39 84% 90% / 0.45), transparent 34rem),
-      radial-gradient(ellipse at 92% 8%, hsl(217 91% 92% / 0.35), transparent 30rem),
+      radial-gradient(ellipse at 12% 0%, hsl(213 47% 90% / 0.55), transparent 34rem),
+      radial-gradient(ellipse at 92% 8%, hsl(213 38% 88% / 0.45), transparent 30rem),
       hsl(var(--background));
     background-attachment: fixed;
   }
 
   .dark .dashboard-canvas {
     background:
-      radial-gradient(ellipse at 12% 0%, hsl(38 64% 30% / 0.12), transparent 34rem),
-      radial-gradient(ellipse at 92% 8%, hsl(217 75% 38% / 0.12), transparent 30rem),
+      radial-gradient(ellipse at 12% 0%, hsl(213 55% 60% / 0.10), transparent 34rem),
+      radial-gradient(ellipse at 92% 8%, hsl(213 55% 62% / 0.10), transparent 30rem),
       hsl(var(--background));
     background-attachment: fixed;
   }
@@ -345,7 +360,7 @@
 
 @layer components {
   .card-surface {
-    @apply rounded-[22px] border border-border/80 bg-card/90 shadow-card backdrop-blur-sm;
+    @apply rounded-xl border border-border bg-card shadow-card;
   }
 }
 

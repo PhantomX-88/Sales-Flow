@@ -4,13 +4,21 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  BarChart3,
+  Building2,
   Download,
+  History,
+  KanbanSquare,
+  LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
+  ReceiptText,
   Search,
   ShieldCheck,
   Settings,
   TrendingDown,
+  TrendingUp,
   UserRound,
   Users,
   X,
@@ -33,6 +41,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { canAccessView, navSectionsForRole } from "@/lib/navigation";
+import type { DashboardView } from "@/lib/types";
 import { pluralize } from "@/lib/utils";
 import {
   Dialog,
@@ -120,12 +130,27 @@ function SearchField({ inputRef, className, showShortcutHint }: SearchFieldProps
   );
 }
 
+const NAV_ICONS: Record<DashboardView, typeof Activity> = {
+  overview: LayoutDashboard,
+  pipeline: KanbanSquare,
+  accounts: Building2,
+  activities: Activity,
+  forecast: TrendingUp,
+  tasks: ListChecks,
+  team: Users,
+  approvals: ShieldCheck,
+  invoices: ReceiptText,
+  churn: TrendingDown,
+  reports: BarChart3,
+  audit: History,
+  settings: Settings,
+};
+
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const {
     exportCsv,
     setView,
     updateFilter,
-    ownerNames,
     searchQuery,
     view,
     activities,
@@ -138,7 +163,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   } = usePipeline();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const { signOut, organization, membershipRole } = useAuth();
+  const { signOut, organization, membershipRole, displayName } = useAuth();
   const [activityOpen, setActivityOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [logCallOpen, setLogCallOpen] = React.useState(false);
@@ -148,6 +173,8 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   );
 
   React.useEffect(() => {
+    // Sales-only shortcuts stay quiet for the finance team.
+    if (!canAccessView(membershipRole, "pipeline")) return;
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -172,7 +199,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       window.removeEventListener("salesflow:open-search", openSearch);
       window.removeEventListener("salesflow:open-log-call", openCallDialog);
     };
-  }, []);
+  }, [membershipRole]);
 
   React.useEffect(() => {
     if (logCallOpen && !openOpportunities.some((opportunity) => opportunity.id === callOpportunityId)) {
@@ -186,14 +213,23 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
     searchInputRef.current?.select();
   }, [searchOpen]);
 
-  const currentUser = ownerNames[0] ?? "Emmanuel A.";
-  const primaryNavigation = [
-    { label: "Overview", view: "overview" as const, active: view === "overview" },
-    { label: "Pipeline", view: "pipeline" as const, active: view === "pipeline" },
-    { label: "Customers", view: "accounts" as const, active: view === "accounts" },
-    { label: "Schedule", view: "tasks" as const, active: view === "tasks" },
-    { label: "Growth", view: "forecast" as const, active: view === "forecast" },
-  ];
+  const currentUser = displayName ?? "Account";
+  // Every role reads the same navigation list as the sidebar.
+  const salesTools = canAccessView(membershipRole, "pipeline");
+  const allNavItems = navSectionsForRole(membershipRole).flatMap((section) => section.items);
+  const PRIMARY_KEYS: DashboardView[] = ["overview", "pipeline", "accounts", "tasks", "forecast"];
+  const primaryItems = allNavItems.filter((item) => PRIMARY_KEYS.includes(item.key));
+  const visiblePrimary = primaryItems.length
+    ? primaryItems
+    : allNavItems.filter((item) => item.key !== "settings");
+  const primaryNavigation = visiblePrimary.map((item) => ({
+    label: item.label,
+    view: item.key,
+    active: view === item.key,
+  }));
+  const moreItems = allNavItems.filter(
+    (item) => item.key !== "settings" && !visiblePrimary.some((primary) => primary.key === item.key),
+  );
   const query = searchQuery.trim().toLowerCase();
   const matchingDeals = query
     ? opportunities.filter((opportunity) =>
@@ -217,7 +253,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
     item.label.toLowerCase().includes(query),
   );
 
-  const isMoreActive = ["activities", "team", "approvals", "churn", "settings"].includes(view);
+  const isMoreActive = view === "settings" || moreItems.some((item) => item.key === view);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/75">
@@ -276,14 +312,14 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setView("activities")}><Activity /> Activity feed</DropdownMenuItem>
-                {membershipRole === "owner" ? (
-                  <>
-                    <DropdownMenuItem onSelect={() => setView("team")}><Users /> Team</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setView("approvals")}><ShieldCheck /> Approvals</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setView("churn")}><TrendingDown /> Churn</DropdownMenuItem>
-                  </>
-                ) : null}
+                {moreItems.map((item) => {
+                  const Icon = NAV_ICONS[item.key];
+                  return (
+                    <DropdownMenuItem key={item.key} onSelect={() => setView(item.key)}>
+                      <Icon /> {item.label}
+                    </DropdownMenuItem>
+                  );
+                })}
                 <DropdownMenuItem onSelect={() => setView("settings")}><Settings /> Settings</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -294,35 +330,39 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
           <div className="lg:hidden">
             <ThemeToggle />
           </div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground"
-                aria-label="Search workspace"
-                onClick={() => setSearchOpen(true)}
-              >
-                <Search className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Search · Ctrl K</TooltipContent>
-          </Tooltip>
+          {salesTools ? (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label="Search workspace"
+                    onClick={() => setSearchOpen(true)}
+                  >
+                    <Search className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Search · Ctrl K</TooltipContent>
+              </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground"
-                aria-label="Open recent activity"
-                onClick={() => setActivityOpen(true)}
-              >
-                <Activity className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Recent activity</TooltipContent>
-          </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label="Open recent activity"
+                    onClick={() => setActivityOpen(true)}
+                  >
+                    <Activity className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Recent activity</TooltipContent>
+              </Tooltip>
+            </>
+          ) : null}
 
           <NotificationMenu />
 
@@ -339,33 +379,39 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             <DropdownMenuContent align="end" className="w-[15rem]">
               <DropdownMenuLabel>{currentUser} · {roleLabel(membershipRole)}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  updateFilter("owner", currentUser);
-                  setView("pipeline");
-                }}
-              >
-                <UserRound />
-                My open pipeline
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => exportCsv()}>
-                <Download />
-                Export {searchQuery ? "matching" : "all"} opportunities
-              </DropdownMenuItem>
+              {salesTools ? (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      updateFilter("owner", currentUser);
+                      setView("pipeline");
+                    }}
+                  >
+                    <UserRound />
+                    My open pipeline
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => exportCsv()}>
+                    <Download />
+                    Export {searchQuery ? "matching" : "all"} opportunities
+                  </DropdownMenuItem>
+                </>
+              ) : null}
               <DropdownMenuItem onSelect={() => setView("settings")}>
                 <Settings />
                 Organization settings
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => window.dispatchEvent(new KeyboardEvent("keydown", {
-                  key: "k",
-                  ctrlKey: true,
-                  bubbles: true,
-                }))}
-              >
-                <Search />
-                Search workspace · Ctrl K
-              </DropdownMenuItem>
+              {salesTools ? (
+                <DropdownMenuItem
+                  onSelect={() => window.dispatchEvent(new KeyboardEvent("keydown", {
+                    key: "k",
+                    ctrlKey: true,
+                    bubbles: true,
+                  }))}
+                >
+                  <Search />
+                  Search workspace · Ctrl K
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => {

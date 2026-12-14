@@ -16,6 +16,8 @@ const config: Config = {
     },
     extend: {
       fontFamily: {
+        display: ["Georgia", "Times New Roman", "serif"],
+        serif: ["Georgia", "Times New Roman", "serif"],
         sans: [
           "Urbanist",
           "Plus Jakarta Sans",
@@ -91,9 +93,9 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        card: "0 1px 2px 0 rgb(15 23 42 / 0.04)",
-        "card-hover": "0 12px 28px -18px rgb(15 23 42 / 0.28)",
-        popover: "0 16px 40px -16px rgb(15 23 42 / 0.22)",
+        card: "0 1px 2px 0 rgb(17 45 78 / 0.05)",
+        "card-hover": "0 14px 30px -20px rgb(17 45 78 / 0.30)",
+        popover: "0 16px 40px -16px rgb(17 45 78 / 0.24)",
       },
       fontSize: {
         "2xs": ["0.6875rem", { lineHeight: "1rem" }],

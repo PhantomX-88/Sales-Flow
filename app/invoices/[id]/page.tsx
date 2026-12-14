@@ -54,15 +54,15 @@ export default async function PublicInvoicePage({
   const supabase = getAdminClient();
   const { data: invoice, error: invoiceError } = await supabase
     .from("invoices")
-    .select("id, organization_id, opportunity_id, invoice_number, description, amount, apply_vat, vat_amount, subtotal, total_amount, due_date, status, created_at")
+    .select("id, organization_id, opportunity_id, invoice_number, description, amount, apply_vat, vat_amount, subtotal, total_amount, due_date, status, created_at, amount_paid, payment_terms")
     .eq("id", id)
-    .in("status", ["approved", "sent"])
+    .in("status", ["approved", "sent", "part_paid", "paid"])
     .maybeSingle();
 
   if (invoiceError) throw new Error(`Could not load invoice: ${invoiceError.message}`);
   if (!invoice) notFound();
 
-  const [organizationResult, opportunityResult] = await Promise.all([
+  const [organizationResult, opportunityResult, installmentResult] = await Promise.all([
     supabase
       .from("organizations")
       .select("name, currency, bank_name, bank_account_name, bank_account_number, bank_payment_notes")
@@ -74,19 +74,34 @@ export default async function PublicInvoicePage({
       .eq("organization_id", invoice.organization_id)
       .eq("id", invoice.opportunity_id)
       .maybeSingle(),
+    supabase
+      .from("invoice_installments")
+      .select("sequence, due_date, amount")
+      .eq("invoice_id", id)
+      .order("sequence", { ascending: true }),
   ]);
   if (organizationResult.error) throw new Error(`Could not load invoice organization: ${organizationResult.error.message}`);
   if (opportunityResult.error) throw new Error(`Could not load invoice client: ${opportunityResult.error.message}`);
+  if (installmentResult.error) throw new Error(`Could not load invoice installments: ${installmentResult.error.message}`);
   if (!organizationResult.data || !opportunityResult.data) notFound();
 
+  const invoiceAmountPaid = invoice.amount_paid === null || invoice.amount_paid === undefined
+    ? null
+    : Number(invoice.amount_paid);
   const totals = summarizeInvoice({
     amount: invoice.amount,
     subtotal: invoice.subtotal,
     applyVat: invoice.apply_vat,
     vatAmount: invoice.vat_amount,
     totalAmount: invoice.total_amount,
-    amountPaid: opportunityResult.data.amount_paid,
+    amountPaid: invoiceAmountPaid ?? opportunityResult.data.amount_paid,
   });
+
+  const installmentRows = ((installmentResult.data ?? []) as Record<string, unknown>[]).map((row) => ({
+    sequence: Number(row.sequence ?? 0),
+    dueDate: String(row.due_date ?? ""),
+    amount: Number(row.amount ?? 0),
+  }));
   const status: PublicInvoiceData["status"] = totals.status;
 
   const data: PublicInvoiceData = {
@@ -108,6 +123,7 @@ export default async function PublicInvoicePage({
     totalDue: totals.totalDue,
     amountPaid: totals.amountPaid,
     balanceRemaining: totals.balanceRemaining,
+    installments: installmentRows,
     currency: organizationResult.data.currency === "NGN" ? "NGN" : "USD",
     client: {
       company: opportunityResult.data.company ?? "",

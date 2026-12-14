@@ -91,7 +91,7 @@ export function PipelineFunnel({ className }: { className?: string }) {
                             : index === 1
                               ? "bg-sky-400"
                               : index === 2
-                                ? "bg-blue-600"
+                                ? "bg-primary"
                                 : index === 3
                                   ? "bg-indigo-600"
                                   : "bg-success",

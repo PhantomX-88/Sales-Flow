@@ -275,7 +275,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, organizationId: membership.organizationId };
   }, [resolveOrganization]);
 
+  const MIN_PASSWORD_LENGTH = 8;
+
   const signUp = React.useCallback(async (fullName: string, email: string, password: string, emailRedirectTo?: string) => {
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return {
+        error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+        needsEmailConfirmation: false,
+      };
+    }
     const { data, error } = await getSupabaseClient().auth.signUp({
       email: normalizeIdentityEmail(email),
       password,
@@ -316,6 +324,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updatePassword = React.useCallback(async (password: string) => {
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return Promise.resolve(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    }
     const { error } = await getSupabaseClient().auth.updateUser({ password });
     return error?.message ?? null;
   }, []);

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createRequire } from "node:module";
 
-import {
+const require = createRequire(import.meta.url);
+const {
   balanceOf,
   buildPaymentReminder,
   churnReasonCounts,
@@ -13,7 +15,7 @@ import {
   paymentCsvRows,
   reminderMailtoLink,
   summarizeWinLoss,
-} from "../lib/finance.ts";
+} = require("../lib/finance.ts");
 
 const invoice = (overrides = {}) => ({
   totalAmount: 1000,

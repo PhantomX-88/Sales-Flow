@@ -129,12 +129,12 @@ interface SidebarContentProps {
 
 export function SidebarContent({ activeView, onNavigate, className }: SidebarContentProps) {
   const sections = useNavSections();
-  const { forecast, filtered, exportCsv, updateFilter, setView, ownerNames, currency } =
+  const { forecast, filtered, exportCsv, updateFilter, setView, currency } =
     usePipeline();
-  const { signOut, membershipRole } = useAuth();
+  const { signOut, membershipRole, displayName } = useAuth();
   const router = useRouter();
 
-  const currentUser = ownerNames[0] ?? "Emmanuel A.";
+  const currentUser = displayName ?? "Team member";
   const attainment = Math.min(Math.round(forecast.attainmentPercent), 100);
 
   return (
@@ -333,7 +333,8 @@ export function Sidebar(props: SidebarContentProps) {
     openOpportunity,
     setSearchQuery,
   } = usePipeline();
-  const { organizationId } = useAuth();
+  const { organizationId, membershipRole } = useAuth();
+  const isFinance = membershipRole === "finance";
   const [favoriteIds, setFavoriteIds] = React.useState<string[]>([]);
   const favorites = React.useMemo(
     () => favoriteIds.flatMap<{ id: string; label: string; type: "deal" | "customer" }>((id) => {
@@ -364,13 +365,23 @@ export function Sidebar(props: SidebarContentProps) {
       <div className="flex w-full flex-1 flex-col items-center gap-2 overflow-y-auto px-2">
         <button
           type="button"
-          onClick={() => setView("overview")}
+          onClick={() => setView(isFinance ? "invoices" : "overview")}
           aria-label="SalesFlow home"
           className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           S
         </button>
 
+        {isFinance ? (
+          <DockAction
+            label="Invoices"
+            active={props.activeView === "invoices"}
+            onClick={() => setView("invoices")}
+          >
+            <ReceiptText className="h-[18px] w-[18px]" />
+          </DockAction>
+        ) : (
+          <>
         <DockAction label="Search workspace" onClick={openSearch}>
           <Search className="h-[18px] w-[18px]" />
         </DockAction>
@@ -445,13 +456,15 @@ export function Sidebar(props: SidebarContentProps) {
         <DockAction label="Pipeline" active={props.activeView === "pipeline"} onClick={() => setView("pipeline")}>
           <KanbanSquare className="h-[18px] w-[18px]" />
         </DockAction>
+          </>
+        )}
       </div>
 
       <div className="mt-2 flex w-full shrink-0 flex-col items-center gap-2 border-t border-sidebar-border pt-3">
         <DockAction label="Settings" active={props.activeView === "settings"} onClick={() => setView("settings")}>
           <Settings className="h-[18px] w-[18px]" />
         </DockAction>
-        {organizationId ? (
+        {organizationId && !isFinance ? (
           <EmailComposerAction
             organizationId={organizationId}
             label="Compose email"

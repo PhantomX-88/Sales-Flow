@@ -25,6 +25,7 @@ import {
   sortOpportunities,
   scopeCustomerRecords,
 } from "@/lib/metrics";
+import { canAccessView } from "@/lib/navigation";
 import { dataset, KANBAN_STAGES, ownerNames as configuredOwnerNames, TODAY } from "@/lib/pipeline-config";
 import type {
   AccountRecord,
@@ -467,7 +468,19 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
   const [page, setPageState] = React.useState(1);
   const [settings, setSettings] = React.useState<DashboardSettings>(DEFAULT_SETTINGS);
 
-  const [view, setView] = React.useState<DashboardView>("overview");
+  const [view, setViewState] = React.useState<DashboardView>("overview");
+  // A member may only open the views their role allows. Finance is sent to
+  // the invoice book; everyone else falls back to the overview.
+  const setView = React.useCallback(
+    (next: DashboardView) => {
+      if (!canAccessView(membershipRole, next)) {
+        setViewState(membershipRole === "finance" ? "invoices" : "overview");
+        return;
+      }
+      setViewState(next);
+    },
+    [membershipRole],
+  );
   const [pipelineView, setPipelineViewState] = React.useState<PipelineViewMode>(
     DEFAULT_SETTINGS.defaultPipelineView,
   );
@@ -654,9 +667,8 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
 
   // The finance team works from the invoice list, so send them there.
   React.useEffect(() => {
-    if (membershipRole === "finance") {
-      setView((current) => (current === "overview" ? "invoices" : current));
-    }
+    if (membershipRole !== "finance") return;
+    setViewState((current) => (canAccessView("finance", current) ? current : "invoices"));
   }, [membershipRole]);
 
   React.useEffect(() => {

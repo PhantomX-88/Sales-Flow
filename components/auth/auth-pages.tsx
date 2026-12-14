@@ -16,9 +16,9 @@ import { getAuthenticatedDestination } from "@/lib/auth-routing";
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(37,99,235,0.28),_transparent_38%),radial-gradient(circle_at_bottom_left,_rgba(14,165,233,0.16),_transparent_34%)]" />
-      <div className="relative grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl lg:grid-cols-[0.9fr_1.1fr]">
-        <section className="hidden flex-col justify-between bg-blue-600 p-10 text-white lg:flex">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_hsl(213_47%_47%_/_0.22),_transparent_38%),radial-gradient(circle_at_bottom_left,_hsl(213_60%_60%_/_0.14),_transparent_34%)]" />
+      <div className="relative grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border bg-card shadow-popover lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex">
           <div>
             <div className="mb-16 flex items-center gap-2 text-lg font-semibold tracking-tight">
               <span className="flex size-9 items-center justify-center rounded-lg bg-white/15">
@@ -26,11 +26,11 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               </span>
               SalesFlow
             </div>
-            <p className="max-w-xs text-3xl font-semibold leading-tight tracking-tight">
+            <p className="max-w-xs font-display text-3xl leading-tight">
               Turn pipeline signals into confident revenue decisions.
             </p>
           </div>
-          <div className="space-y-4 text-sm text-blue-100">
+          <div className="space-y-4 text-sm text-primary-foreground/80">
             <p className="flex items-center gap-2"><Check className="size-4" /> Forecast with a clear view of every deal</p>
             <p className="flex items-center gap-2"><Check className="size-4" /> Keep your team focused on what moves revenue</p>
             <p className="flex items-center gap-2"><Check className="size-4" /> Bring accounts, activities, and goals together</p>
