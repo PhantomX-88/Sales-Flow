@@ -12,12 +12,35 @@ const { canEmailOpportunity } = require("../lib/server/auth.ts");
 const { scopeCustomerRecords } = require("../lib/metrics.ts");
 const { normalizeIdentityEmail, normalizeIdentityText } = require("../lib/identity.ts");
 const { getAuthenticatedDestination } = require("../lib/auth-routing.ts");
+const { generatePortalToken, hashPortalToken } = require("../lib/server/tokens.ts");
 
 test("CSV exports neutralize formula-like strings and preserve numeric values", () => {
   assert.equal(
     buildCsv([["=1+1", "plain text", -42], ["\t@SUM(A1:A2)", " +1", 0]]),
     "'=1+1,plain text,-42\n'\t@SUM(A1:A2),' +1,0",
   );
+});
+
+test("payment portal tokens are URL-safe and only a SHA-256 digest is persisted", () => {
+  const rawToken = generatePortalToken();
+  const tokenHash = hashPortalToken(rawToken);
+
+  assert.match(rawToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(tokenHash, /^[0-9a-f]{64}$/);
+  assert.notEqual(tokenHash, rawToken);
+});
+
+test("payment portal migration keeps direct token-table access revoked", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const migration = readFileSync(
+    path.join(testDir, "..", "supabase", "patch-16-installments-portal-entitlements.sql"),
+    "utf8",
+  );
+  assert.match(migration, /token_hash = encode\(digest\(p_token, 'sha256'\), 'hex'\)/);
+  assert.match(migration, /revoke all on public\.portal_links from public, anon, authenticated/i);
+  assert.match(migration, /create or replace function public\.get_public_payment_portal/);
+  assert.match(migration, /grant execute on function public\.get_public_payment_portal\(text\) to anon, authenticated, service_role/i);
+  assert.doesNotMatch(migration, /'notes', opp\.notes/);
 });
 
 test("configured production invitation origin ignores the request Origin header", () => {

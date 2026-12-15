@@ -13,3 +13,13 @@ export function generateInviteToken(): string {
 export function hashInviteToken(rawToken: string): string {
   return createHash("sha256").update(rawToken, "utf8").digest("hex");
 }
+
+/** 32-byte URL-safe token for a revocable public payment portal link. */
+export function generatePortalToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/** SHA-256 hex digest stored in `portal_links`; the raw token is never persisted. */
+export function hashPortalToken(rawToken: string): string {
+  return createHash("sha256").update(rawToken, "utf8").digest("hex");
+}

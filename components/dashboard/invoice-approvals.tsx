@@ -8,6 +8,15 @@ import { usePipeline } from "@/components/dashboard/pipeline-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseClient } from "@/lib/supabase";
 import { formatCurrency } from "@/lib/utils";
 
@@ -20,6 +29,12 @@ export function InvoiceApprovals() {
   const [busy, setBusy] = React.useState("");
   const [error, setError] = React.useState("");
   const [refresh, setRefresh] = React.useState(0);
+  const [reviewTarget, setReviewTarget] = React.useState<{
+    invoiceId: string;
+    status: "approved" | "rejected";
+    invoiceNumber: string;
+  } | null>(null);
+  const [reason, setReason] = React.useState("");
 
   React.useEffect(() => {
     if (!organizationId) return;
@@ -29,22 +44,115 @@ export function InvoiceApprovals() {
       if (!active) return;
       if (queryError) { setError(queryError.message); return; }
       const names = new Map(opportunities.map((opportunity) => [opportunity.id, opportunity.company]));
-      setInvoices((data ?? []).map((row: any) => ({ ...row, company: names.get(row.opportunity_id) ?? "Opportunity" })));
+      setInvoices((data ?? []).map((row) => ({
+        id: String(row.id),
+        opportunity_id: String(row.opportunity_id),
+        invoice_number: String(row.invoice_number),
+        description: String(row.description),
+        amount: Number(row.amount),
+        due_date: String(row.due_date),
+        company: names.get(String(row.opportunity_id)) ?? "Opportunity",
+        created_at: String(row.created_at),
+      })));
     })();
     return () => { active = false; };
   }, [opportunities, organizationId, refresh]);
 
-  const review = async (invoiceId: string, status: "approved" | "rejected") => {
-    if (!organizationId || !userId) return;
-    setBusy(invoiceId);
-    const { error: saveError } = await getSupabaseClient().from("invoices").update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq("organization_id", organizationId).eq("id", invoiceId);
+  const review = async () => {
+    if (!organizationId || !userId || !reviewTarget || reason.trim().length < 3) return;
+    setBusy(reviewTarget.invoiceId);
+    const { error: saveError } = await getSupabaseClient().rpc("review_invoice", {
+      p_invoice_id: reviewTarget.invoiceId,
+      p_decision: reviewTarget.status,
+      p_reason: reason.trim(),
+    });
     setBusy("");
     if (saveError) { setError(saveError.message); return; }
+    setReviewTarget(null);
+    setReason("");
     setRefresh((current) => current + 1);
   };
 
-  return <Card className="overflow-hidden"><div className="flex items-center gap-2 border-b border-border px-5 py-4"><FileText className="h-4 w-4 text-muted-foreground" /><h2 className="text-[15px] font-semibold">Invoice approvals</h2><Badge variant="secondary">{invoices.length}</Badge></div>
-    {error ? <p role="alert" className="px-5 py-3 text-sm text-destructive">{error}. Apply the invoice, payment and churn database patch, then reload.</p> : null}
-    {invoices.length === 0 ? <p className="px-5 py-8 text-sm text-muted-foreground">No invoices are waiting for approval.</p> : <ul className="divide-y divide-border">{invoices.map((invoice) => <li key={invoice.id} className="flex flex-wrap items-center gap-3 px-5 py-4"><div className="min-w-0 flex-1"><p className="font-semibold">{invoice.company} · {invoice.invoice_number}</p><p className="mt-0.5 text-xs text-muted-foreground">{invoice.description} · {formatCurrency(Number(invoice.amount), currency)} · due {invoice.due_date}</p></div><Button size="sm" variant="outline" disabled={busy === invoice.id} onClick={() => void review(invoice.id, "rejected")}><XCircle /> Reject</Button><Button size="sm" disabled={busy === invoice.id} onClick={() => void review(invoice.id, "approved")}><CheckCircle2 /> Approve</Button></li>)}</ul>}
-  </Card>;
+  return (
+    <>
+      <Card className="overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-border px-5 py-4">
+          <FileText className="h-4 w-4 text-muted-foreground" />
+          <h2 className="text-[15px] font-semibold">Invoice approvals</h2>
+          <Badge variant="secondary">{invoices.length}</Badge>
+        </div>
+        {error ? <p role="alert" className="px-5 py-3 text-sm text-destructive">{error}</p> : null}
+        {invoices.length === 0 ? (
+          <p className="px-5 py-8 text-sm text-muted-foreground">No invoices are waiting for approval.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {invoices.map((invoice) => (
+              <li key={invoice.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{invoice.company} · {invoice.invoice_number}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {invoice.description} · {formatCurrency(invoice.amount, currency)} · due {invoice.due_date}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setReviewTarget({ invoiceId: invoice.id, status: "rejected", invoiceNumber: invoice.invoice_number })}
+                >
+                  <XCircle /> Reject
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setReviewTarget({ invoiceId: invoice.id, status: "approved", invoiceNumber: invoice.invoice_number })}
+                >
+                  <CheckCircle2 /> Approve
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Dialog
+        open={Boolean(reviewTarget)}
+        onOpenChange={(open) => {
+          if (!open && !busy) {
+            setReviewTarget(null);
+            setReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{reviewTarget?.status === "approved" ? "Approve invoice" : "Reject invoice"}</DialogTitle>
+            <DialogDescription>
+              Add a reason for {reviewTarget?.invoiceNumber}. This is recorded in the audit history.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={500}
+            placeholder={reviewTarget?.status === "approved" ? "Approval reason" : "Reason for rejection"}
+            aria-label="Approval or rejection reason"
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setReviewTarget(null);
+                setReason("");
+              }}
+              disabled={Boolean(busy)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={() => void review()} disabled={Boolean(busy) || reason.trim().length < 3}>
+              {busy ? "Saving…" : reviewTarget?.status === "approved" ? "Approve invoice" : "Reject invoice"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }

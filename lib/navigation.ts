@@ -46,6 +46,12 @@ export function navSectionsForRole(
       { label: "Account", items: [SETTINGS_VIEW] },
     ];
   }
+  if (role === "viewer") {
+    return [
+      { label: "Finance", items: [{ key: "invoices", label: "Invoices" }] },
+      { label: "Reports", items: [{ key: "churn", label: "Churn" }] },
+    ];
+  }
 
   const manager = isManagerRole(role);
   return [

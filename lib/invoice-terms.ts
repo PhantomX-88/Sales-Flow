@@ -72,6 +72,20 @@ export interface InstallmentPlanRow {
   sequence: number;
   dueDate: string;
   amount: number;
+  label?: string;
+}
+
+export type InstallmentCadence = "weekly" | "biweekly" | "monthly" | "quarterly" | "custom";
+
+export interface CustomInstallmentDraft {
+  amount: number;
+  dueDate: string;
+  label?: string;
+}
+
+function isValidIsoDate(value: string): boolean {
+  const date = toUtcDate(value);
+  return Boolean(date && date.toISOString().slice(0, 10) === value);
 }
 
 /**
@@ -95,6 +109,81 @@ export function buildInstallmentSchedule(
     dueDate: addMonths(firstDue, index),
     amount: (index === parts - 1 ? totalCents - baseCents * (parts - 1) : baseCents) / 100,
   }));
+}
+
+/**
+ * Build a schedule in integer cents so the final installment absorbs rounding.
+ * Custom milestones are accepted only when their explicit amounts equal the
+ * invoice balance; they are never silently normalized.
+ */
+export function buildCadenceSchedule(
+  balance: number,
+  count: number,
+  firstDue: string,
+  cadence: InstallmentCadence,
+  customMilestones: readonly CustomInstallmentDraft[] = [],
+): InstallmentPlanRow[] {
+  if (!Number.isFinite(balance) || balance <= 0) {
+    throw new Error("Enter an invoice balance above zero.");
+  }
+  if (!isValidIsoDate(firstDue)) {
+    throw new Error("Enter a valid first due date.");
+  }
+
+  const totalCents = Math.round(balance * 100);
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
+    throw new Error("The invoice balance must be at least one cent.");
+  }
+
+  if (cadence === "custom") {
+    if (customMilestones.length === 0 || customMilestones.length > MAX_INSTALLMENTS) {
+      throw new Error(`Enter between 1 and ${MAX_INSTALLMENTS} custom milestones.`);
+    }
+
+    const milestones = customMilestones.map((milestone, index) => {
+      const cents = Math.round(milestone.amount * 100);
+      if (!Number.isSafeInteger(cents) || cents <= 0) {
+        throw new Error(`Milestone ${index + 1} must be at least one cent.`);
+      }
+      if (!isValidIsoDate(milestone.dueDate)) {
+        throw new Error(`Milestone ${index + 1} needs a valid due date.`);
+      }
+      return {
+        sequence: index + 1,
+        dueDate: milestone.dueDate,
+        amount: cents / 100,
+        label: milestone.label?.trim().slice(0, 120) || `Milestone ${index + 1}`,
+      };
+    });
+
+    const scheduledCents = milestones.reduce((sum, milestone) => sum + Math.round(milestone.amount * 100), 0);
+    if (scheduledCents !== totalCents) {
+      throw new Error("Custom milestone amounts must equal the invoice balance.");
+    }
+    return milestones;
+  }
+
+  if (!["weekly", "biweekly", "monthly", "quarterly"].includes(cadence)) {
+    throw new Error("Choose a valid installment cadence.");
+  }
+
+  const requested = Math.trunc(Number.isFinite(count) ? count : 1);
+  const parts = Math.min(Math.max(requested, 1), MAX_INSTALLMENTS, totalCents);
+  const baseCents = Math.floor(totalCents / parts);
+  const intervalDays = cadence === "weekly" ? 7 : cadence === "biweekly" ? 14 : null;
+  const monthStep = cadence === "quarterly" ? 3 : 1;
+
+  return Array.from({ length: parts }, (_, index) => {
+    const dueDate = intervalDays === null
+      ? addMonths(firstDue, index * monthStep)
+      : addDays(firstDue, index * intervalDays);
+    return {
+      sequence: index + 1,
+      dueDate,
+      amount: (index === parts - 1 ? totalCents - baseCents * (parts - 1) : baseCents) / 100,
+      label: `Installment ${index + 1} of ${parts}`,
+    };
+  });
 }
 
 export type InstallmentState = "paid" | "overdue" | "due" | "upcoming";

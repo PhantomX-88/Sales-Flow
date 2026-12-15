@@ -132,6 +132,7 @@ export function InvoicesView() {
   const { organizationId, membershipRole } = useAuth();
   const { opportunities, currency } = usePipeline();
   const canManage = membershipRole === "owner" || membershipRole === "admin" || membershipRole === "finance";
+  const canView = canManage || membershipRole === "viewer";
   const today = isoToday();
 
   const [invoices, setInvoices] = React.useState<InvoiceRow[]>([]);
@@ -650,11 +651,11 @@ export function InvoicesView() {
     }
   };
 
-  if (!canManage) {
+  if (!canView) {
     return (
       <EmptyState
         title="Finance access required"
-        description="Only finance, an admin or the owner can see invoices and record payments."
+        description="Only finance, a bookkeeper, an admin or the owner can see invoices."
         icon={ShieldCheck}
       />
     );
@@ -677,9 +678,11 @@ export function InvoicesView() {
           <Button size="sm" variant="outline" onClick={exportPayments} disabled={payments.length === 0}>
             <Download /> Payments CSV
           </Button>
-          <Button size="sm" variant="outline" onClick={openDefaultTerms}>
-            <CalendarClock /> Default terms
-          </Button>
+          {canManage ? (
+            <Button size="sm" variant="outline" onClick={openDefaultTerms}>
+              <CalendarClock /> Default terms
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -775,8 +778,10 @@ export function InvoicesView() {
             {pageRows.map((invoice) => {
               const balance = balanceOfInvoice(invoice);
               const displayStatus = invoiceDisplayStatus(invoice, today);
-              const canRecord = invoice.status !== "pending_approval" && invoice.status !== "rejected";
-              const voidable = activePayments(payments, invoice.id).length > 0;
+              const canRecord = canManage
+                && invoice.status !== "pending_approval"
+                && invoice.status !== "rejected";
+              const voidable = canManage && activePayments(payments, invoice.id).length > 0;
 
               return (
                 <li key={invoice.id} className="flex flex-wrap items-center gap-3 px-5 py-4">

@@ -25,12 +25,13 @@ import { callTeamRoute, TeamRouteError, type InviteResult } from "@/lib/team-api
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type InviteRole = "admin" | "finance" | "sales_rep";
+type InviteRole = "admin" | "finance" | "sales_rep" | "viewer";
 
 const INVITE_ROLE_LABELS: Record<InviteRole, string> = {
   admin: "Admin",
   finance: "Finance",
   sales_rep: "Sales rep",
+  viewer: "Finance viewer (Scale)",
 };
 
 interface InviteDialogProps {

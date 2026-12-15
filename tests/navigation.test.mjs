@@ -16,6 +16,12 @@ test("finance only sees invoices and settings", () => {
   assert.deepEqual(allowedViewsForRole("finance"), ["invoices", "settings"]);
 });
 
+test("bookkeepers can see invoices and churn reports without management views", () => {
+  assert.deepEqual(allowedViewsForRole("viewer"), ["invoices", "churn"]);
+  assert.equal(canAccessView("viewer", "team"), false);
+  assert.equal(canAccessView("viewer", "approvals"), false);
+});
+
 test("sales rep does not see manager views", () => {
   const views = allowedViewsForRole("sales_rep");
   for (const blocked of ["churn", "reports", "invoices", "team", "approvals", "audit"]) {
@@ -26,4 +32,5 @@ test("sales rep does not see manager views", () => {
 test("navigation sections match the role rules", () => {
   assert.equal(navSectionsForRole("finance").length, 2);
   assert.equal(navSectionsForRole("finance")[0].items[0].key, "invoices");
+  assert.equal(navSectionsForRole("viewer")[1].items[0].key, "churn");
 });

@@ -102,7 +102,9 @@ export type ActivityType =
   | "call"
   | "email"
   | "meeting"
-  | "follow-up";
+  | "follow-up"
+  | "payment_confirmation"
+  | "payment_received";
 
 export interface Activity {
   id: string;
@@ -359,10 +361,106 @@ export interface InvoiceInstallment {
   amount: number;
 }
 
+export type PaymentInstallmentStatus =
+  | "scheduled"
+  | "due_soon"
+  | "overdue"
+  | "partial"
+  | "paid"
+  | "waived";
+
+export type PaymentInstallmentCadence =
+  | "weekly"
+  | "biweekly"
+  | "monthly"
+  | "quarterly"
+  | "custom";
+
+export interface PaymentInstallment {
+  id: string;
+  organizationId: string;
+  opportunityId: string;
+  invoiceId: string;
+  installmentNumber: number;
+  label: string;
+  amountDue: number;
+  amountPaid: number;
+  dueDate: string;
+  status: PaymentInstallmentStatus;
+  paidAt?: string;
+  paymentMethod?: string;
+  paymentReference?: string;
+  clientMarkedPaidAt?: string;
+}
+
+export interface OrganizationApprovalRules {
+  organizationId: string;
+  requireApprovalAboveAmount: number | null;
+  requireApprovalAboveDiscountPct: number | null;
+  maxInstallmentsWithoutApproval: number;
+  autoApproveBelowThreshold: boolean;
+  paymentInstructions: Record<string, unknown>;
+}
+
+export interface SubscriptionEntitlements {
+  organizationId: string;
+  planTier: "starter" | "growth" | "scale";
+  status: "trialing" | "active" | "past_due" | "canceled" | "incomplete";
+  seatLimit: number;
+  portalEnabled: boolean;
+  whiteLabelPortal: boolean;
+  webhookIngestEnabled: boolean;
+  collectionsDigestEnabled: boolean;
+}
+
+export interface PortalPaymentInstructions {
+  bank_name?: string;
+  account_name?: string;
+  account_number?: string;
+  notes?: string;
+  payment_url?: string;
+  mobile_money?: string;
+}
+
+export interface PublicPortalInstallment {
+  id: string;
+  installmentNumber: number;
+  label: string;
+  amountDue: number;
+  amountPaid: number;
+  balance: number;
+  dueDate: string;
+  status: PaymentInstallmentStatus;
+  paidAt?: string;
+  clientMarkedPaidAt?: string;
+}
+
+export interface PublicPaymentPortalData {
+  organization: {
+    name: string;
+    currency: string;
+    paymentInstructions: PortalPaymentInstructions;
+    whiteLabelPortal: boolean;
+  };
+  invoice: {
+    id: string;
+    invoiceNumber: string;
+    description: string;
+    totalAmount: number;
+    amountPaid: number;
+    balance: number;
+    dueDate: string;
+    status: InvoiceStatus;
+  };
+  opportunity: { company: string };
+  installments: PublicPortalInstallment[];
+}
+
 export interface PaymentRecord {
   id: string;
   organizationId: string;
   invoiceId: string;
+  installmentId?: string;
   amount: number;
   paidAt: string;
   method: string;

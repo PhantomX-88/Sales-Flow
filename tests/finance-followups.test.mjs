@@ -16,6 +16,8 @@ const {
   reminderMailtoLink,
   summarizeWinLoss,
 } = require("../lib/finance.ts");
+const { buildCadenceSchedule } = require("../lib/invoice-terms.ts");
+const { parsePublicPaymentPortal } = require("../lib/portal.ts");
 
 const invoice = (overrides = {}) => ({
   totalAmount: 1000,
@@ -29,6 +31,94 @@ test("balance never goes below zero", () => {
   assert.equal(balanceOf({ totalAmount: 1000, amountPaid: 400 }), 600);
   assert.equal(balanceOf({ totalAmount: 1000, amountPaid: 1200 }), 0);
   assert.equal(balanceOf({ totalAmount: Number.NaN, amountPaid: 10 }), 0);
+});
+
+test("installment schedules apply cadence and carry rounding into the last installment", () => {
+  const rows = buildCadenceSchedule(100.01, 3, "2026-01-31", "monthly");
+
+  assert.deepEqual(rows.map((row) => row.dueDate), ["2026-01-31", "2026-02-28", "2026-03-31"]);
+  assert.deepEqual(rows.map((row) => row.amount), [33.33, 33.33, 33.35]);
+  assert.equal(Math.round(rows.reduce((total, row) => total + row.amount, 0) * 100), 10001);
+});
+
+test("weekly, biweekly, and quarterly schedules use the expected interval", () => {
+  assert.deepEqual(
+    buildCadenceSchedule(30, 3, "2026-01-01", "weekly").map((row) => row.dueDate),
+    ["2026-01-01", "2026-01-08", "2026-01-15"],
+  );
+  assert.deepEqual(
+    buildCadenceSchedule(30, 3, "2026-01-01", "biweekly").map((row) => row.dueDate),
+    ["2026-01-01", "2026-01-15", "2026-01-29"],
+  );
+  assert.deepEqual(
+    buildCadenceSchedule(30, 3, "2026-01-31", "quarterly").map((row) => row.dueDate),
+    ["2026-01-31", "2026-04-30", "2026-07-31"],
+  );
+});
+
+test("custom installment milestones retain explicit amounts and labels", () => {
+  const rows = buildCadenceSchedule(100, 3, "2026-01-01", "custom", [
+    { amount: 40, dueDate: "2026-01-01", label: "Deposit (40%)" },
+    { amount: 35, dueDate: "2026-02-01", label: "Milestone 2" },
+    { amount: 25, dueDate: "2026-03-01", label: "Final" },
+  ]);
+
+  assert.deepEqual(rows.map(({ label, amount }) => ({ label, amount })), [
+    { label: "Deposit (40%)", amount: 40 },
+    { label: "Milestone 2", amount: 35 },
+    { label: "Final", amount: 25 },
+  ]);
+  assert.throws(
+    () => buildCadenceSchedule(100, 3, "2026-01-01", "custom", [
+      { amount: 40, dueDate: "2026-01-01" },
+      { amount: 35, dueDate: "2026-02-01" },
+      { amount: 24, dueDate: "2026-03-01" },
+    ]),
+    /must equal the invoice balance/,
+  );
+});
+
+test("the public portal parser accepts only its sanitized payment shape", () => {
+  const portal = {
+    organization: {
+      name: "Northwind",
+      currency: "USD",
+      payment_instructions: { bank_name: "Example Bank", account_number: "123456" },
+      white_label_portal: false,
+    },
+    invoice: {
+      id: "invoice-1",
+      invoice_number: "INV-1",
+      description: "Consulting",
+      total_amount: 100,
+      amount_paid: 25,
+      balance: 75,
+      due_date: "2026-12-20",
+      status: "part_paid",
+      notes: "must not be returned",
+    },
+    opportunity: { company: "Northwind", notes: "must not be returned" },
+    installments: [{
+      id: "installment-1",
+      installment_number: 1,
+      label: "Deposit",
+      amount_due: 100,
+      amount_paid: 25,
+      balance: 75,
+      due_date: "2026-12-20",
+      status: "partial",
+      paid_at: null,
+      client_marked_paid_at: null,
+    }],
+    internal_notes: "must not be returned",
+  };
+  const parsed = parsePublicPaymentPortal(portal);
+
+  assert.equal(parsed.invoice.invoiceNumber, "INV-1");
+  assert.equal(parsed.installments[0].status, "partial");
+  assert.equal("notes" in parsed.invoice, false);
+  assert.equal("internal_notes" in parsed, false);
+  assert.equal(parsePublicPaymentPortal({ ...portal, installments: [{ ...portal.installments[0], status: "secret" }] }), null);
 });
 
 test("an open invoice past its due date is overdue", () => {

@@ -3,6 +3,8 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRightLeft,
+  BadgeCheck,
+  Banknote,
   CalendarCheck,
   CircleX,
   FileText,
@@ -35,6 +37,8 @@ export const ACTIVITY_STYLES: Record<ActivityType, { icon: LucideIcon; className
   email: { icon: Mail, className: "bg-cyan-50 text-cyan-600" },
   meeting: { icon: Users, className: "bg-teal-50 text-teal-600" },
   "follow-up": { icon: CalendarCheck, className: "bg-lime-50 text-lime-700" },
+  payment_confirmation: { icon: Banknote, className: "bg-amber-50 text-amber-700" },
+  payment_received: { icon: BadgeCheck, className: "icon-soft-success" },
 };
 
 interface ActivityFeedProps {

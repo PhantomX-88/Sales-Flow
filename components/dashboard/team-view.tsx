@@ -56,6 +56,7 @@ function roleLabel(role: string): string {
   if (role === "admin") return "Admin";
   if (role === "finance") return "Finance";
   if (role === "sales_rep") return "Sales rep";
+  if (role === "viewer") return "Finance viewer";
   return role.split("_").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
 }
 
@@ -373,7 +374,7 @@ export function TeamView() {
               const target = targets[member.userId];
               const actual = target ? actualFor(member.userId, target.period) : 0;
               const isExpanded = expandedUserId === member.userId;
-              const editableRole = ["sales_rep", "admin", "finance"].includes(member.role)
+              const editableRole = ["sales_rep", "admin", "finance", "viewer"].includes(member.role)
                 ? member.role
                 : null;
               const memberDeals = opportunities.filter((opportunity) => opportunity.ownerId === member.userId);
@@ -443,6 +444,7 @@ export function TeamView() {
                           <SelectItem value="sales_rep">Sales rep</SelectItem>
                           <SelectItem value="admin">Admin</SelectItem>
                           <SelectItem value="finance">Finance</SelectItem>
+                          <SelectItem value="viewer">Finance viewer</SelectItem>
                         </SelectContent>
                       </Select>
                     ) : null}

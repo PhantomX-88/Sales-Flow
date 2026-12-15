@@ -7,7 +7,7 @@ import { normalizeIdentityEmail } from "@/lib/identity";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TARGET_PERIODS = ["monthly", "quarterly", "annual"];
-const INVITE_ROLES = ["sales_rep", "admin", "finance"];
+const INVITE_ROLES = ["sales_rep", "admin", "finance", "viewer"];
 
 /**
  * POST /api/team/invite — owner or admin invitation creation.
@@ -164,9 +164,12 @@ export async function POST(request: Request) {
       }
       if (insertError?.code === "23514") {
         return jsonError(
-          "The database does not allow this role yet. Run supabase/patch-13-roles-finance-payments.sql on the database, then try again.",
+          "The database does not allow this role yet. Apply the latest SalesFlow database patch, then try again.",
           409,
         );
+      }
+      if (insertError?.message.includes("plan") || insertError?.message.includes("limit")) {
+        return jsonError(insertError.message, 409);
       }
       return jsonError("The invitation could not be created. Try again later.", 500);
     }

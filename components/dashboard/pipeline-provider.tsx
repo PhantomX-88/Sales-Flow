@@ -469,12 +469,14 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<DashboardSettings>(DEFAULT_SETTINGS);
 
   const [view, setViewState] = React.useState<DashboardView>("overview");
-  // A member may only open the views their role allows. Finance is sent to
-  // the invoice book; everyone else falls back to the overview.
+  // Finance and bookkeeper users start in the invoice book; other members
+  // fall back to the overview when a view is outside their role.
   const setView = React.useCallback(
     (next: DashboardView) => {
       if (!canAccessView(membershipRole, next)) {
-        setViewState(membershipRole === "finance" ? "invoices" : "overview");
+        setViewState(
+          membershipRole === "finance" || membershipRole === "viewer" ? "invoices" : "overview",
+        );
         return;
       }
       setViewState(next);
@@ -665,10 +667,10 @@ export function PipelineProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("salesflow:data-changed", handleDataChanged);
   }, []);
 
-  // The finance team works from the invoice list, so send them there.
+  // Finance and bookkeeper roles work from the invoice list.
   React.useEffect(() => {
-    if (membershipRole !== "finance") return;
-    setViewState((current) => (canAccessView("finance", current) ? current : "invoices"));
+    if (membershipRole !== "finance" && membershipRole !== "viewer") return;
+    setViewState((current) => (canAccessView(membershipRole, current) ? current : "invoices"));
   }, [membershipRole]);
 
   React.useEffect(() => {
