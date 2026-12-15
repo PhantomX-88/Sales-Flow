@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmailSettingsForm } from "@/components/dashboard/email-settings-form";
+import { ApprovalSettingsForm } from "@/components/dashboard/approval-settings-form";
 import type { DashboardSettings } from "@/lib/types";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -60,11 +61,13 @@ function ToggleRow({
   );
 }
 
-export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile" | "email" }) {
+type SettingsTab = "profile" | "email" | "approval";
+
+export function SettingsView({ initialTab = "profile" }: { initialTab?: SettingsTab }) {
   const { organization, organizationId, membershipRole } = useAuth();
   const { settings, updateSettings, exportCsv, openImportDialog, metadata, opportunities, forecast, isLoading, currency } =
     usePipeline();
-  const [activeTab, setActiveTab] = React.useState<"profile" | "email">(initialTab);
+  const [activeTab, setActiveTab] = React.useState<SettingsTab>(initialTab);
 
   React.useEffect(() => {
     setActiveTab(initialTab);
@@ -81,10 +84,13 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile
         </p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "profile" | "email")}>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as SettingsTab)}>
         <TabsList aria-label="Organization settings sections">
           <TabsTrigger value="profile">Workspace</TabsTrigger>
           <TabsTrigger value="email">Email</TabsTrigger>
+          {membershipRole === "owner" || membershipRole === "admin" ? (
+            <TabsTrigger value="approval">Approvals & payments</TabsTrigger>
+          ) : null}
         </TabsList>
         <TabsContent value="profile">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -229,6 +235,23 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile
           <OrganizationSetupForm mode="settings" initial={organization} />
         </Card>
       ) : null}
+        </TabsContent>
+        <TabsContent value="approval">
+          {membershipRole === "owner" || membershipRole === "admin" ? (
+            organizationId ? (
+              <Card className="p-5">
+                <ApprovalSettingsForm organizationId={organizationId} />
+              </Card>
+            ) : (
+              <Card className="p-5 text-sm text-muted-foreground">
+                Choose an organization before editing approval settings.
+              </Card>
+            )
+          ) : (
+            <Card className="p-5 text-sm text-muted-foreground">
+              Only an owner or admin can edit approval rules and payment instructions.
+            </Card>
+          )}
         </TabsContent>
         <TabsContent value="email">
           {membershipRole === "owner" && organizationId ? (

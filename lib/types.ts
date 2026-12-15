@@ -399,7 +399,7 @@ export interface OrganizationApprovalRules {
   requireApprovalAboveDiscountPct: number | null;
   maxInstallmentsWithoutApproval: number;
   autoApproveBelowThreshold: boolean;
-  paymentInstructions: Record<string, unknown>;
+  paymentInstructions: PortalPaymentInstructions;
 }
 
 export interface SubscriptionEntitlements {

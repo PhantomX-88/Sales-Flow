@@ -28,7 +28,9 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getAuthenticatedDestination } from "@/lib/auth-routing";
 
-function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: "profile" | "email" }) {
+type SettingsTab = "profile" | "email" | "approval";
+
+function ViewRouter({ initialSettingsTab }: { initialSettingsTab?: SettingsTab }) {
   const { view } = usePipeline();
 
   switch (view) {
@@ -67,7 +69,7 @@ function DashboardShell({
   initialSettingsTab,
 }: {
   initialView?: "overview" | "settings";
-  initialSettingsTab?: "profile" | "email";
+  initialSettingsTab?: SettingsTab;
 }) {
   const {
     view,
@@ -151,7 +153,7 @@ export function Dashboard({
   initialSettingsTab,
 }: {
   initialView?: "overview" | "settings";
-  initialSettingsTab?: "profile" | "email";
+  initialSettingsTab?: SettingsTab;
 } = {}) {
   return (
     <TooltipProvider delayDuration={200} skipDelayDuration={300}>
@@ -167,7 +169,7 @@ export function DashboardRoute({
   initialSettingsTab,
 }: {
   initialView?: "overview" | "settings";
-  initialSettingsTab?: "profile" | "email";
+  initialSettingsTab?: SettingsTab;
 }) {
   const router = useRouter();
   const { isAuthenticated, isReady, isOrganizationResolved, organizationId } = useAuth();
